@@ -100,6 +100,10 @@ fica no banco MySQL configurado, sem fallback para o TXT. Arquivos antigos de
 histórico não são modificados nem importados automaticamente.
 Os logs podem ser isolados com `-Dchat.logs.dir=<pasta-temporaria>`.
 
+O terceiro cliente gráfico está em `Chat_Cliente_Python` e utiliza os mesmos
+sockets TCP/TLS do Desktop. Consulte o README desse projeto para executá-lo
+sem IDE e configurar o certificado público.
+
 ## Arquitetura e configuração
 
 Um único processo Middleware hospeda três serviços independentes:
