@@ -10,6 +10,7 @@ public class FrmPainelDeControle extends JFrame {
     private final ServicoDesktop desktop = new ServicoDesktop(this::falhaDesktop);
     private final WebHttpService web = new WebHttpService();
     private final ColetorErrosHttp coletor = new ColetorErrosHttp();
+    private final ServicoPublicidade publicidade = new ServicoPublicidade();
     private LinhaServico linhaDesktop;
     private LinhaServico linhaWeb;
     private LinhaServico linhaColetor;
@@ -46,7 +47,7 @@ public class FrmPainelDeControle extends JFrame {
         topo.add(titulos, BorderLayout.CENTER);
         topo.add(TemaSwing.alternador(), BorderLayout.EAST);
         pagina.add(topo, BorderLayout.NORTH);
-        JPanel servicos = new JPanel(new GridLayout(3, 1, 0, 12));
+        JPanel servicos = new JPanel(new GridLayout(4, 1, 0, 12));
         linhaDesktop = new LinhaServico("Desktop", desktop::isAtivo,
                 () -> "TLS • recepção " + desktop.portaRecepcao() + " / envio " + desktop.portaEnvio(),
                 desktop::iniciar, desktop::pararServidor, true);
@@ -57,9 +58,11 @@ public class FrmPainelDeControle extends JFrame {
                         (Integer.getInteger("chat.logs.port", 8082) == 0 ? "HTTPS • porta automática" : "HTTPS • porta configurada " + Integer.getInteger("chat.logs.port", 8082)),
                 coletor::iniciar, coletor::pararServidor, false);
         servicos.add(linhaDesktop); servicos.add(linhaWeb); servicos.add(linhaColetor);
+        servicos.add(new LinhaServico("Publicidade", publicidade::isAtivo,
+                () -> "UDP multicast • " + chat.catalogo.Publicidade.GRUPO + ":" + chat.catalogo.Publicidade.PORTA,
+                publicidade::iniciar, publicidade::pararServidor, false));
         pagina.add(servicos, BorderLayout.CENTER);
         JPanel rodape = new JPanel(new GridLayout(0, 1, 0, 8));
-        rodape.add(TemaSwing.apoio("Terceiros e Publicidade • não implementados"));
         rodape.add(aviso);
         rodape.add(TemaSwing.apoio("Fechar o painel mantém os serviços e o acesso pela bandeja."));
         pagina.add(rodape, BorderLayout.SOUTH);

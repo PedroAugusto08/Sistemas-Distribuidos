@@ -17,7 +17,7 @@ if (!(Test-Path -LiteralPath $docroot -PathType Container)) { throw "Docroot aus
 # Nenhuma escrita antes da validação integral da distribuição e do plano de destino.
 & $Java -cp $CatalogoJar chat.catalogo.Catalogo $origem
 if ($LASTEXITCODE -ne 0) { throw "Catalogo ou recursos invalidos; nada publicado." }
-$previstos = @('imagens/avatar.png','imagens/menino.png','imagens/menina.png')
+$previstos = @('imagens/avatar.png','imagens/menino.png','imagens/menina.png','propagandas/1.png','propagandas/2.png')
 $linhas = [IO.File]::ReadAllLines((Join-Path $origem 'catalogo.tsv'), [Text.Encoding]::UTF8)
 foreach ($linha in $linhas | Select-Object -Skip 1) {
     $colunas = $linha.Split([char]9)

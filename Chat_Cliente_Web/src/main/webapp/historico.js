@@ -77,7 +77,11 @@ async function atualizar() {
         }
         if (!resposta.ok) throw new Error();
         const apelido = apelidoDaResposta(resposta);
-        const html = await resposta.text();
+        let html = await resposta.text();
+        // ChatWeb usa String.join("\n", ...) sobre registros JSON completos, sem LF final.
+        // Normalize antes de comparar o prefixo: a última mensagem também é um registro
+        // e seus nós continuam válidos quando o próximo registro chegar.
+        if (html && !html.endsWith('\n')) html += '\n';
         if (versao !== versaoConexao) return;
         const seguir = primeira || pertoDoFim(), posicao = rolagem.scrollTop;
         if (html !== anterior) {

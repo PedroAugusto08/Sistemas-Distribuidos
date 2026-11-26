@@ -42,6 +42,8 @@ h1 { margin:0; line-height:1.2; }
 .perfil span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:150px; }
 .perfil img { width:32px; height:32px; object-fit:contain; }
 .sala-cabecalho .tema { margin-left:0; }
+.publicidade { height:72px; flex:none; display:grid; place-items:center; }
+.publicidade img { width:320px; max-width:100%; height:64px; object-fit:contain; }
 .conversa { flex:1; min-height:0; overflow:auto; background:var(--fundo); }
 .conversa-interior { width:100%; padding:24px; }
 .inicio-sala { width:max-content; margin:0 auto 28px; padding:4px 12px; border-radius:20px; background:var(--superficie); color:var(--secundario); font-size:12px; }

@@ -298,9 +298,34 @@ parte da entrega versionada. Os testes históricos em Git referem-se à versão 
 
 Não foram iniciados GlassFish nem interfaces gráficas durante a validação automatizada.
 
+## Publicidade sincronizada
+
+Publique novamente os recursos com `Recursos_Figurinhas/instalar-figurinhas.ps1`.
+As duas propagandas estáticas de exemplo ficam em `/figurinhas/propagandas/1.png`
+e `/figurinhas/propagandas/2.png` no GlassFish; o grupo pode substituí-las
+por outras imagens PNG de 320 × 64 pixels antes da publicação.
+
+No painel do Middleware, ative **Publicidade**. A cada 10 segundos, ele envia
+o identificador 1 ou 2 para o grupo UDP multicast `239.255.42.42:6789`.
+O intervalo é configurável com `-Dchat.publicidade.intervalo=5` na linha
+de comando Java, antes de `-jar`. Apenas os identificadores circulam por UDP;
+as imagens públicas são buscadas por HTTPS. O Desktop e o Python recebem
+multicast diretamente; o WAR recebe os mesmos avisos e os transmite aos
+navegadores por WebSocket seguro (WSS).
+
+Use uma rede local com multicast habilitado (TTL 1) e permita UDP 6789
+nas máquinas receptoras. Em máquinas com várias interfaces, informe
+`-Dchat.multicast.interface=IP_LOCAL` ao Middleware, aos Desktops e ao JVM
+do GlassFish; no Python use `--interface-multicast IP_LOCAL`.
+O IP informado é o da interface de cada máquina, não o do Middleware.
+Configure os endereços e certificados públicos do servidor web nos clientes
+conforme os procedimentos TLS acima e no README do Python.
+
 ## Checklist de demonstração
 
 - Com dois clientes Desktop e duas sessões Web, envie texto e imagens nos dois sentidos e confira o histórico após reconectar.
 - Desative e reative Desktop e Web separadamente; confira que o outro serviço continua operando.
 - Ative o coletor e provoque falhas controladas de cliente e serviço; confira os arquivos de log por tipo e serviço.
 - Verifique o banco remoto, a recarga do histórico e a disponibilidade das figurinhas pelo GlassFish.
+- Ative Publicidade e confira a mesma imagem alternando em dois Desktops,
+  dois clientes Python e duas sessões Web, em máquinas da rede local.

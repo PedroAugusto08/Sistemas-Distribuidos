@@ -12,6 +12,7 @@ import javax.swing.*;
 import javax.swing.text.html.HTMLDocument;
 
 public class frmChat extends javax.swing.JFrame {
+    private final JLabel anuncio = new JLabel("Publicidade", SwingConstants.CENTER);
     public String msg = "";
     private long liberarEnvioEm;
     private boolean catalogoDisponivel;
@@ -168,6 +169,35 @@ public class frmChat extends javax.swing.JFrame {
             }
         });
         Thread.ofVirtual().start(this::receberMensagens);
+        Thread.ofVirtual().start(this::receberPublicidade);
+    }
+
+    private void receberPublicidade() {
+        try (var socket = chat.catalogo.Publicidade.receptor()) {
+            String atual = null;
+            while (!encerrado) {
+                try {
+                    String id = chat.catalogo.Publicidade.receber(socket);
+                    if (id == null || id.equals(atual)) continue;
+                    var conexao = java.net.URI.create(Util.urlFigurinhas + "/" +
+                            chat.catalogo.Publicidade.imagem(id)).toURL().openConnection();
+                    conexao.setConnectTimeout(3000);
+                    conexao.setReadTimeout(3000);
+                    try (var entrada = conexao.getInputStream()) {
+                        var imagem = javax.imageio.ImageIO.read(entrada);
+                        if (imagem == null) continue;
+                        var icone = new ImageIcon(imagem.getScaledInstance(320, 64, java.awt.Image.SCALE_SMOOTH));
+                        SwingUtilities.invokeLater(() -> {
+                            anuncio.setText(null);
+                            anuncio.setIcon(icone);
+                        });
+                        atual = id;
+                    }
+                } catch (java.io.IOException e) { /* Próximo aviso permite tentar novamente. */ }
+            }
+        } catch (java.io.IOException e) {
+            Util.registrarErro(getClass().getName(), "receberPublicidade", "multicast", e);
+        }
     }
 
     private void receberMensagens() {
@@ -392,7 +422,11 @@ public class frmChat extends javax.swing.JFrame {
         identidade.add(estadoConexao);
         topo.add(identidade, BorderLayout.CENTER);
         topo.add(TemaSwing.alternador(), BorderLayout.EAST);
-        sala.add(topo, BorderLayout.NORTH);
+        JPanel cabecalho = new JPanel(new BorderLayout(0, 8));
+        cabecalho.add(topo, BorderLayout.NORTH);
+        anuncio.setPreferredSize(new Dimension(320, 64));
+        cabecalho.add(anuncio, BorderLayout.CENTER);
+        sala.add(cabecalho, BorderLayout.NORTH);
         edtConversa = new JEditorPane();
         edtConversa.setEditable(false);
         edtConversa.setEditorKit(new HistoricoHtml());

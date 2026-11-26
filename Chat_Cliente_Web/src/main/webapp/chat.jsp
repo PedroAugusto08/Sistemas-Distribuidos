@@ -37,10 +37,11 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sala de conversa</title><link rel="stylesheet" href="chat.css">
-<script defer src="tema.js"></script><script defer src="historico.js"></script><script defer src="compositor.js"></script></head>
+<script defer src="tema.js"></script><script defer src="historico.js"></script><script defer src="compositor.js"></script><script defer src="publicidade.js"></script></head>
 <body class="chat-page"><main class="sala">
 <header class="sala-cabecalho"><span class="marca" aria-hidden="true">◌</span><div class="sala-titulo"><h1>Sala de conversa</h1><span id="estado" role="status">Carregando histórico…</span></div>
 <div class="perfil"><img src="/figurinhas/imagens/<%=ChatWeb.html(session.getAttribute("avatar"))%>" alt=""><span><%=ChatWeb.html(session.getAttribute("nickname"))%></span></div><button class="tema" type="button" aria-label="Alternar tema" title="Alternar tema">◐</button></header>
+<aside class="publicidade" aria-label="Publicidade"><img id="publicidade" alt="Publicidade" hidden></aside>
 <section id="rolagem" class="conversa" aria-label="Histórico da conversa"><div class="conversa-interior"><p class="inicio-sala">Sala de conversa</p><div id="historico"></div></div></section>
 <button id="novas" class="novas" type="button" hidden>Novas mensagens ↓</button>
 <section class="area-compositor"><div id="erro" role="status"><%=ChatWeb.html(erroCatalogo)%></div>
