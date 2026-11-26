@@ -9,12 +9,13 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import chat.catalogo.MensagemJson;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 public class WebHttpService {
-    private static final int LIMITE_CORPO = 65535;
+    private static final int LIMITE_CORPO = MensagemJson.LIMITE;
     private HttpServer servidor;
     private ExecutorService tarefas;
     private volatile boolean ativo;
@@ -54,11 +55,7 @@ public class WebHttpService {
                     || exchange.getRequestURI().getRawQuery() != null) {
                 responder(exchange, 404, "Recurso inexistente.", "text/plain");
             } else if (exchange.getRequestMethod().equals("GET")) {
-                StringBuilder html = new StringBuilder();
-                for (String mensagem : repositorio.consultarMensagens(0)) {
-                    html.append(MensagemHtml.paraExibicao(mensagem)).append('\n');
-                }
-                responder(exchange, 200, html.toString(), "text/html");
+                responder(exchange, 200, "[" + String.join(",", repositorio.consultarMensagens(0)) + "]", "application/json");
             } else if (exchange.getRequestMethod().equals("POST")) {
                 receber(exchange, repositorio);
             } else {
@@ -76,8 +73,8 @@ public class WebHttpService {
     private void receber(HttpExchange exchange, RepositorioMensagens repositorio) throws IOException {
         String tipo = exchange.getRequestHeaders().getFirst("Content-Type");
         if (tipo == null || !tipo.toLowerCase(Locale.ROOT)
-                .matches("text/plain\\s*;\\s*charset=utf-8")) {
-            responder(exchange, 415, "Use text/plain; charset=UTF-8.", "text/plain");
+                .matches("application/json(?:\\s*;\\s*charset=utf-8)?")) {
+            responder(exchange, 415, "Use application/json; charset=UTF-8.", "text/plain");
             return;
         }
         String tamanho = exchange.getRequestHeaders().getFirst("Content-Length");
@@ -105,7 +102,10 @@ public class WebHttpService {
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
                     .decode(ByteBuffer.wrap(corpo)).toString();
-            MensagemHtml.validar(mensagem);
+            var dados = MensagemJson.ler(mensagem);
+            if (!dados.tipo().equals("mensagem")) throw new IllegalArgumentException();
+            MensagemHtml.validar(dados.conteudo());
+            mensagem = dados.json();
         } catch (CharacterCodingException | IllegalArgumentException e) {
             responder(exchange, 400, "Mensagem inválida ou incompatível com o protocolo Desktop.", "text/plain");
             return;

@@ -40,7 +40,8 @@ $env:CHAT_DB_PASSWORD = Read-Host 'Senha do MySQL' -MaskInput
 ```
 
 Não registre a senha no código, no Git ou na URL JDBC. Mantenha a pasta `target/lib`
-ao lado do JAR do Middleware; o Maven copia o driver para ela durante `package`.
+ao lado dos JARs do Middleware e do Desktop; o Maven copia as dependências para
+ela durante `package`.
 O driver exige TLS na conexão ao banco. Em uma rede não confiável, use um
 certificado confiável e acrescente `?sslMode=VERIFY_IDENTITY` à URL JDBC.
 Execute em terminais separados:
@@ -62,8 +63,8 @@ Os logs podem ser isolados com `-Dchat.logs.dir=<pasta-temporaria>`.
 
 Um único processo Middleware hospeda três serviços independentes:
 
-- Desktop: TCP 6662 recebe uma mensagem por conexão com `ObjectInputStream.readUTF()`;
-  TCP 6661 transmite o histórico e as novidades com `ObjectOutputStream.writeUTF()`.
+- Desktop: TCP 6662 recebe uma mensagem JSON por conexão; TCP 6661 transmite
+  o histórico e as novidades, também em JSON.
 - Web: HTTP 8081, com GET e POST em `/mensagens`. Os JSPs fazem essas chamadas
   no servidor GlassFish; o navegador continua acessando o GlassFish em 8080.
 - Coletor de erros: HTTP 8082 com controle próprio, separado dos logs internos.
@@ -84,7 +85,8 @@ configure um endereço específico acessível ao GlassFish e atualize esse parâ
 A API não tem autenticação: não deve ser exposta à Internet. Não há CORS habilitado;
 requisições que trazem `Origin` são recusadas. Isso não substitui autenticação.
 
-O único driver adicional é o MySQL Connector/J (JDBC clássico, sem X DevAPI/Protobuf). O HTTP usa o módulo `jdk.httpserver`
+As dependências são MySQL Connector/J (JDBC clássico, sem X DevAPI/Protobuf)
+e Gson, para serializar e interpretar JSON. O HTTP usa o módulo `jdk.httpserver`
 do JDK completo; uma imagem Java reduzida precisa incluir esse módulo.
 
 ## Histórico compartilhado
@@ -152,15 +154,30 @@ a independência é de comunicação/controle, não isolamento de falhas de proc
 No Java 21, E/S dentro dos métodos sincronizados do repositório pode reter uma
 carrier thread; não foi adicionada outra camada de concorrência.
 
-## API HTTP e tratamento de entradas
+## Protocolo JSON e tratamento de entradas
 
-- `GET /mensagens`: 200 com fragmento `text/html; charset=UTF-8`, histórico completo
+Os clientes e o Middleware usam o mesmo objeto JSON em UTF-8:
+
+```json
+{"tipo":"mensagem","remetente":"Ana","destinatario":"todos","conteudo":"Olá 👋<br>","id":"a8639933-0522-4ea0-9cd0-f76dfe0918af","timestamp":"2026-11-26T12:00:00Z"}
+```
+
+Todos os campos são strings. O identificador UUID é gerado no cliente a cada
+novo envio, e o timestamp segue ISO 8601 em UTC. O destinatário é `todos`,
+pois a conversa existente é coletiva. O conteúdo mantém o HTML restrito que
+os clientes já exibem. O tipo `manutencao` é reservado para o aviso do servidor.
+Em TCP cada objeto é precedido de 4 bytes com seu tamanho em bytes (inteiro
+big-endian), seguidos do JSON, sem cabeçalho de serialização Java.
+O limite por objeto transmitido é 262144 bytes. HTTP usa o mesmo objeto sem
+o prefixo TCP. O MySQL armazena os objetos JSON na coluna existente `conteudo`;
+linhas HTML anteriores são adaptadas na leitura sem alteração no banco.
+
+- `GET /mensagens`: 200 com array `application/json; charset=UTF-8`, histórico completo
   e `Cache-Control: no-store`. Nenhum cursor/sessão fica no Middleware.
-- `POST /mensagens`: exige `Content-Type: text/plain; charset=UTF-8`, contendo o
-  HTML montado pela aplicação. Responde 204 apenas depois de persistir e atualizar RAM.
-- 400: vazio, UTF-8 malformado, controle inválido, HTML não permitido ou tamanho
-  incompatível com `writeUTF` (UTF modificado, limite 65535 bytes).
-- 413: corpo maior que 65535 bytes, inclusive com transferência chunked.
+- `POST /mensagens`: exige `Content-Type: application/json`, contendo o objeto
+  da mensagem. Responde 204 apenas depois de persistir e atualizar RAM.
+- 400: JSON inválido, campos ausentes, UTF-8 malformado ou HTML não permitido.
+- 413: corpo maior que 262144 bytes, inclusive com transferência chunked.
 - 415: tipo/charset não suportado; 405: método inválido, com `Allow`; 404: caminho/query
   não suportado; 403: presença de `Origin`; 500: falha de persistência.
 - Serviço parado: conexão recusada/encerrada, sem promessa de resposta 503.
@@ -176,18 +193,15 @@ O custo é linear no tamanho da entrada, inclusive em sequências extensas de `<
 
 ### Limitação conhecida: mensagem histórica grande no Desktop
 
-Antes de cada `writeUTF`, mede-se a representação já filtrada em UTF-8 modificado:
-NUL ocupa 2 bytes e um emoji suplementar ocupa 6. O prefixo de tamanho não entra
-no limite de 65.535 bytes. Se uma linha histórica exceder esse limite, o Desktop
-recebe, nessa posição, um aviso explícito de limite de exibição. O contador avança
-e as mensagens seguintes continuam na mesma conexão. O console registra o índice
-base zero e o tamanho em bytes, sem imprimir o conteúdo da mensagem.
+Se uma linha histórica exceder o limite do quadro JSON, o Desktop recebe um aviso
+com o mesmo identificador. O contador avança e as mensagens seguintes continuam
+na mesma conexão.
 
 A mensagem original fica integralmente na RAM e no banco. O serviço Web continua
 retornando o conteúdo completo, sujeito ao filtro de segurança; nem o aviso nem
 a versão filtrada substituem os dados armazenados. Isso é proteção para entradas
 históricas excepcionais, não suporte a mensagens arbitrariamente grandes: não
-há fragmentação/remontagem, mudança de protocolo nem relaxamento dos limites de
+há fragmentação/remontagem nem relaxamento dos limites de
 entrada. Um aviso pode reaparecer ao reconectar e reler o histórico.
 
 Os JSPs preservam a sessão; JavaScript consulta o histórico periodicamente. Um HttpClient reutilizável usa timeout de

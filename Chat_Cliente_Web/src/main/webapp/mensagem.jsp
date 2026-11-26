@@ -33,7 +33,8 @@
             String mensagem = ChatWeb.montarMensagem(session.getAttribute("nickname"), session.getAttribute("cor"),
                     session.getAttribute("avatar"), request.getParameter("txtmsg"), id);
             mensagemValidada = true;
-            ChatWeb.enviar(application.getInitParameter("urlMiddleware"), mensagem);
+            ChatWeb.enviar(application.getInitParameter("urlMiddleware"),
+                    chat.catalogo.MensagemJson.nova("mensagem", (String) session.getAttribute("nickname"), mensagem).json());
             RelatorErrosWeb.padrao().recuperar("mensagem.jsp", "enviarMensagem", request.getRemoteAddr());
             response.setStatus(204);
         } catch (IllegalArgumentException e) {

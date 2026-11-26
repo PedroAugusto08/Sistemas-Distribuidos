@@ -1,7 +1,8 @@
 package pacote;
 
 import java.io.IOException;
-import java.io.ObjectOutputStream;
+import java.io.DataOutputStream;
+import chat.catalogo.MensagemJson;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.ArrayList;
@@ -27,7 +28,7 @@ public class DesktopEnvioThread implements Runnable {
     private static class Cliente {
         final Socket socket;
         final ReentrantLock escrita = new ReentrantLock();
-        volatile ObjectOutputStream output;
+        volatile DataOutputStream output;
         volatile long inicioEscrita = System.nanoTime();
 
         Cliente(Socket socket) { this.socket = socket; }
@@ -36,7 +37,7 @@ public class DesktopEnvioThread implements Runnable {
             escrita.lock();
             try {
                 inicioEscrita = System.nanoTime();
-                output.writeUTF(mensagem);
+                MensagemJson.escreverQuadro(output, mensagem);
                 output.flush();
             } finally {
                 inicioEscrita = 0;
@@ -83,7 +84,7 @@ public class DesktopEnvioThread implements Runnable {
     private void atenderCliente(Cliente cliente) {
         Socket socket = cliente.socket;
         try {
-            cliente.output = new ObjectOutputStream(socket.getOutputStream());
+            cliente.output = new DataOutputStream(socket.getOutputStream());
             cliente.output.flush();
             cliente.inicioEscrita = 0;
             tarefas.submit(() -> {
@@ -96,15 +97,13 @@ public class DesktopEnvioThread implements Runnable {
             while (!paradaManual && !socket.isClosed()) {
                 for (String mensagem : repositorio.consultarMensagens(indice)) {
                     if (paradaManual || socket.isClosed()) break;
-                    String exibicao = MensagemHtml.paraExibicao(mensagem);
-                    long bytes = MensagemHtml.tamanhoUtfModificado(exibicao);
-                    if (bytes > 65535) {
-                        System.err.println("Mensagem histórica no índice " + indice + " possui " + bytes
-                                + " bytes em UTF modificado após filtragem; enviado aviso ao Desktop.");
-                        exibicao = "<b>Esta mensagem excede o limite de exibição do Desktop (65535 bytes). "
-                                + "O conteúdo original permanece no histórico Web e no banco.</b><br>";
+                    if (mensagem.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MensagemJson.LIMITE) {
+                        var original = MensagemJson.ler(mensagem);
+                        mensagem = new MensagemJson(original.tipo(), original.remetente(), original.destinatario(),
+                                "<b>Mensagem histórica excede o limite de exibição do Desktop.</b><br>",
+                                original.id(), original.timestamp()).json();
                     }
-                    cliente.enviar(exibicao);
+                    cliente.enviar(mensagem);
                     indice++;
                 }
                 Thread.sleep(200);
@@ -152,7 +151,7 @@ public class DesktopEnvioThread implements Runnable {
             // Melhor esforço: uma escrita lenta não pode impedir o fechamento.
             Thread.ofVirtual().start(() -> {
                 try {
-                    if (cliente.output != null) cliente.enviar(MSG_MANUTENCAO);
+                    if (cliente.output != null) cliente.enviar(MensagemJson.nova("manutencao", "servidor", MSG_MANUTENCAO).json());
                 } catch (IOException e) { /* Cliente indisponível. */ }
                 finally { avisos.countDown(); }
             });

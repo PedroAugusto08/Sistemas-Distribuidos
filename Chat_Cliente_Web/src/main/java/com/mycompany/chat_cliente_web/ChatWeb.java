@@ -8,6 +8,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Set;
+import chat.catalogo.MensagemJson;
 
 /** Comunicação servidor-servidor; nenhuma thread é criada pelos JSPs. */
 public final class ChatWeb {
@@ -68,12 +69,12 @@ public final class ChatWeb {
         HttpResponse<String> resposta = CLIENTE.send(requisicao(endereco).GET().build(),
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (resposta.statusCode() != 200) throw new IOException("Serviço Web indisponível.");
-        return resposta.body();
+        return String.join("\n", MensagemJson.historico(resposta.body()));
     }
 
     public static void enviar(String endereco, String mensagem) throws IOException, InterruptedException {
         HttpResponse<Void> resposta = CLIENTE.send(requisicao(endereco)
-                .header("Content-Type", "text/plain; charset=UTF-8")
+                .header("Content-Type", "application/json; charset=UTF-8")
                 .POST(HttpRequest.BodyPublishers.ofString(mensagem, StandardCharsets.UTF_8)).build(),
                 HttpResponse.BodyHandlers.discarding());
         if (resposta.statusCode() != 204) throw new IOException("Envio não confirmado pelo Middleware.");

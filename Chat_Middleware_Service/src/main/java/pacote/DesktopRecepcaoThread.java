@@ -1,7 +1,8 @@
 package pacote;
 
 import java.io.IOException;
-import java.io.ObjectInputStream;
+import java.io.DataInputStream;
+import chat.catalogo.MensagemJson;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.HashSet;
@@ -53,7 +54,7 @@ public class DesktopRecepcaoThread implements Runnable {
     private void atenderCliente(Socket cliente) {
         Future<?> prazo = null;
         try {
-            // Inclui cabeçalho ObjectInputStream e envio a conta-gotas.
+            // Inclui prefixo de tamanho e envio a conta-gotas.
             prazo = tarefas.submit(() -> {
                 try {
                     Thread.sleep(5000);
@@ -61,11 +62,12 @@ public class DesktopRecepcaoThread implements Runnable {
                 } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             });
             cliente.setSoTimeout(3000);
-            try (cliente; ObjectInputStream input = new ObjectInputStream(cliente.getInputStream())) {
-                String mensagem = input.readUTF();
+            try (cliente; DataInputStream input = new DataInputStream(cliente.getInputStream())) {
+                var mensagem = MensagemJson.ler(MensagemJson.lerQuadro(input));
                 prazo.cancel(true);
-                MensagemHtml.validar(mensagem);
-                persistirMensagem(cliente, mensagem);
+                if (!mensagem.tipo().equals("mensagem")) return;
+                MensagemHtml.validar(mensagem.conteudo());
+                persistirMensagem(cliente, mensagem.json());
             }
         } catch (Exception e) {
             if (!paradaManual && !(e instanceof IOException) && !(e instanceof IllegalArgumentException)) {

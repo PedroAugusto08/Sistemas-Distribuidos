@@ -1,7 +1,8 @@
 package pacote;
 
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import chat.catalogo.MensagemJson;
 import java.net.Socket;
 import chat.swing.TemaSwing;
 import java.awt.*;
@@ -27,7 +28,6 @@ public class frmChat extends javax.swing.JFrame {
     private boolean envioEmAndamento;
     private volatile Socket conexaoRecepcao;
     private final javax.swing.JPopupMenu popupEmoji = new javax.swing.JPopupMenu();
-    private static final String MSG_MANUTENCAO = "<b><font color='red'>Em manutenção...</font></b><br>";
     
     public void gerarEnviarMensagem(){
         // Enter enquanto navega no seletor não deve acionar o botão padrão da janela.
@@ -104,9 +104,9 @@ public class frmChat extends javax.swing.JFrame {
                 }
                 // A partir da conexão, qualquer falha pode deixar o resultado incerto.
                 cliente.connect(new java.net.InetSocketAddress(Util.ipServidor, Integer.getInteger("chat.desktop.envio.port", 6662)), 2000);
-                try (ObjectOutputStream output = new ObjectOutputStream(cliente.getOutputStream())) {
+                try (DataOutputStream output = new DataOutputStream(cliente.getOutputStream())) {
                     escritaIniciada = true;
-                    output.writeUTF(mensagem);
+                    MensagemJson.escreverQuadro(output, MensagemJson.nova("mensagem", Util.nickname, mensagem).json());
                     output.flush();
                 }
                 javax.swing.SwingUtilities.invokeLater(() -> mostrarFeedback(feedbackEnvio(false, false)));
@@ -177,7 +177,7 @@ public class frmChat extends javax.swing.JFrame {
                 conexaoRecepcao = cliente;
                 cliente.connect(new java.net.InetSocketAddress(Util.ipServidor, Integer.getInteger("chat.desktop.recepcao.port", 6661)), 2000);
                 cliente.setSoTimeout(5000);
-                try (ObjectInputStream input = new ObjectInputStream(cliente.getInputStream())) {
+                try (DataInputStream input = new DataInputStream(cliente.getInputStream())) {
                     cliente.setSoTimeout(0);
                     conectado = true;
                     manutencao = false;
@@ -187,10 +187,11 @@ public class frmChat extends javax.swing.JFrame {
                     int indice = 0;
                     java.util.List<String> prefixo = new java.util.ArrayList<>();
                     while (!encerrado) {
-                        String mensagem = input.readUTF();
-                        if (!mensagem.equals(MSG_MANUTENCAO)) {
-                            prefixo.add(mensagem);
-                            if (indice < historico.size() && historico.get(indice).equals(mensagem)) {
+                        var dados = MensagemJson.ler(MensagemJson.lerQuadro(input));
+                        String mensagem = dados.conteudo();
+                        if (!dados.tipo().equals("manutencao")) {
+                            prefixo.add(dados.json());
+                            if (indice < historico.size() && historico.get(indice).equals(dados.json())) {
                                 indice++;
                                 continue;
                             }
@@ -198,14 +199,14 @@ public class frmChat extends javax.swing.JFrame {
                                 historico.clear();
                                 historico.addAll(prefixo);
                                 javax.swing.SwingUtilities.invokeLater(() -> edtConversa.setText(""));
-                                for (String anterior : prefixo) inserirMensagem(anterior);
+                                for (String anterior : prefixo) inserirMensagem(MensagemJson.ler(anterior).conteudo());
                             } else {
-                                historico.add(mensagem);
+                                historico.add(dados.json());
                                 inserirMensagem(mensagem);
                             }
                             indice++;
                         } else inserirMensagem(mensagem);
-                        if (mensagem.equals(MSG_MANUTENCAO)) { manutencao = true; break; }
+                        if (dados.tipo().equals("manutencao")) { manutencao = true; break; }
                     }
                 }
             } catch (Exception e) {

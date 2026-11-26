@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+import chat.catalogo.MensagemJson;
 
 /** Histórico compartilhado em RAM, recuperado e persistido no MySQL. */
 public class RepositorioMensagensMySQL implements RepositorioMensagens {
@@ -27,9 +28,21 @@ public class RepositorioMensagensMySQL implements RepositorioMensagens {
         propriedades.setProperty("sslMode", "REQUIRED");
 
         try (Connection conexao = conectar();
-                var comando = conexao.prepareStatement("SELECT conteudo FROM mensagens ORDER BY id");
+                var comando = conexao.prepareStatement("SELECT id, conteudo FROM mensagens ORDER BY id");
                 var resultado = comando.executeQuery()) {
-            while (resultado.next()) mensagens.add(resultado.getString("conteudo"));
+            while (resultado.next()) {
+                String conteudo = resultado.getString("conteudo");
+                if (conteudo.startsWith("{")) {
+                    var m = MensagemJson.ler(conteudo);
+                    mensagens.add(new MensagemJson(m.tipo(), m.remetente(), m.destinatario(),
+                            MensagemHtml.paraExibicao(m.conteudo()), m.id(), m.timestamp()).json());
+                } else {
+                    String id = java.util.UUID.nameUUIDFromBytes(("legado:" + resultado.getLong("id"))
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+                    mensagens.add(new MensagemJson("mensagem", "legado", "todos",
+                            MensagemHtml.paraExibicao(conteudo), id, java.time.Instant.EPOCH.toString()).json());
+                }
+            }
         } catch (SQLException e) {
             throw new IOException("Não foi possível carregar o histórico do MySQL.", e);
         }
