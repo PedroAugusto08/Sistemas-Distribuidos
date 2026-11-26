@@ -48,13 +48,13 @@ public class FrmPainelDeControle extends JFrame {
         pagina.add(topo, BorderLayout.NORTH);
         JPanel servicos = new JPanel(new GridLayout(3, 1, 0, 12));
         linhaDesktop = new LinhaServico("Desktop", desktop::isAtivo,
-                () -> "TCP • recepção " + desktop.portaRecepcao() + " / envio " + desktop.portaEnvio(),
+                () -> "TLS • recepção " + desktop.portaRecepcao() + " / envio " + desktop.portaEnvio(),
                 desktop::iniciar, desktop::pararServidor, true);
         linhaWeb = new LinhaServico("Web", web::isAtivo,
-                () -> "HTTP • porta " + web.portaLocal(), web::iniciar, web::pararServidor, true);
+                () -> "HTTPS • porta " + web.portaLocal(), web::iniciar, web::pararServidor, true);
         linhaColetor = new LinhaServico("Coletor de erros", coletor::isAtivo,
-                () -> coletor.isAtivo() ? "HTTP • porta " + coletor.portaLocal() :
-                        (Integer.getInteger("chat.logs.port", 8082) == 0 ? "HTTP • porta automática" : "HTTP • porta configurada " + Integer.getInteger("chat.logs.port", 8082)),
+                () -> coletor.isAtivo() ? "HTTPS • porta " + coletor.portaLocal() :
+                        (Integer.getInteger("chat.logs.port", 8082) == 0 ? "HTTPS • porta automática" : "HTTPS • porta configurada " + Integer.getInteger("chat.logs.port", 8082)),
                 coletor::iniciar, coletor::pararServidor, false);
         servicos.add(linhaDesktop); servicos.add(linhaWeb); servicos.add(linhaColetor);
         pagina.add(servicos, BorderLayout.CENTER);

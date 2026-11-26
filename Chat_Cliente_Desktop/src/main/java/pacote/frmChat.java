@@ -4,6 +4,8 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import chat.catalogo.MensagemJson;
 import java.net.Socket;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 import chat.swing.TemaSwing;
 import java.awt.*;
 import javax.swing.*;
@@ -103,8 +105,8 @@ public class frmChat extends javax.swing.JFrame {
                     verificacaoCatalogo.conferir();
                 }
                 // A partir da conexão, qualquer falha pode deixar o resultado incerto.
-                cliente.connect(new java.net.InetSocketAddress(Util.ipServidor, Integer.getInteger("chat.desktop.envio.port", 6662)), 2000);
-                try (DataOutputStream output = new DataOutputStream(cliente.getOutputStream())) {
+                try (SSLSocket tls = conectarTls(cliente, Util.ipServidor, Integer.getInteger("chat.desktop.envio.port", 6662));
+                        DataOutputStream output = new DataOutputStream(tls.getOutputStream())) {
                     escritaIniciada = true;
                     MensagemJson.escreverQuadro(output, MensagemJson.nova("mensagem", Util.nickname, mensagem).json());
                     output.flush();
@@ -175,10 +177,9 @@ public class frmChat extends javax.swing.JFrame {
         while (!encerrado) {
             try (Socket cliente = new Socket()) {
                 conexaoRecepcao = cliente;
-                cliente.connect(new java.net.InetSocketAddress(Util.ipServidor, Integer.getInteger("chat.desktop.recepcao.port", 6661)), 2000);
-                cliente.setSoTimeout(5000);
-                try (DataInputStream input = new DataInputStream(cliente.getInputStream())) {
-                    cliente.setSoTimeout(0);
+                try (SSLSocket tls = conectarTls(cliente, Util.ipServidor, Integer.getInteger("chat.desktop.recepcao.port", 6661));
+                        DataInputStream input = new DataInputStream(tls.getInputStream())) {
+                    tls.setSoTimeout(0);
                     conectado = true;
                     manutencao = false;
                     RelatorErrosDesktop.padrao().recuperar(getClass().getName(), "receberMensagens", "recepcao");
@@ -222,6 +223,19 @@ public class frmChat extends javax.swing.JFrame {
                 catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
             }
         }
+    }
+
+    static SSLSocket conectarTls(Socket socket, String host, int porta) throws java.io.IOException {
+        socket.connect(new java.net.InetSocketAddress(host, porta), 2000);
+        var fabrica = (SSLSocketFactory) SSLSocketFactory.getDefault();
+        var tls = (SSLSocket) fabrica.createSocket(socket, host, porta, true);
+        var parametros = tls.getSSLParameters();
+        parametros.setProtocols(new String[]{"TLSv1.3", "TLSv1.2"});
+        parametros.setEndpointIdentificationAlgorithm("HTTPS");
+        tls.setSSLParameters(parametros);
+        tls.setSoTimeout(5000);
+        tls.startHandshake();
+        return tls;
     }
 
     static String feedbackEnvio(boolean falha, boolean escritaIniciada) {

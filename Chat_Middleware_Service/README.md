@@ -44,17 +44,58 @@ ao lado dos JARs do Middleware e do Desktop; o Maven copia as dependências para
 ela durante `package`.
 O driver exige TLS na conexão ao banco. Em uma rede não confiável, use um
 certificado confiável e acrescente `?sslMode=VERIFY_IDENTITY` à URL JDBC.
+
+### Certificado TLS do Middleware
+
+Para a demonstração em rede local, gere um certificado por Middleware com o
+`keytool` do JDK. Os nomes/IPs usados pelos clientes devem constar no SAN.
+Execute os comandos em uma pasta fora do repositório. Exemplo local (substitua
+os nomes/IPs pelos endereços reais para a apresentação):
+
+```powershell
+keytool -genkeypair -alias middleware -keyalg RSA -keysize 2048 -validity 365 -storetype PKCS12 -keystore middleware.p12 -dname "CN=localhost" -ext "SAN=dns:localhost,ip:127.0.0.1"
+keytool -exportcert -rfc -alias middleware -keystore middleware.p12 -file middleware.cer
+keytool -importcert -alias middleware -file middleware.cer -storetype PKCS12 -keystore chat-trust.p12
+```
+
+Os comandos solicitam as senhas. Confira a impressão digital do certificado
+antes de confiar nele. Mantenha a chave privada (`middleware.p12`) somente
+na máquina do Middleware, fora do repositório. Distribua apenas o certificado
+público (`middleware.cer`) ou o truststore contendo somente certificados públicos.
+Configure no terminal do Middleware:
+
+```powershell
+$env:CHAT_TLS_KEYSTORE = (Resolve-Path 'middleware.p12').Path
+$env:CHAT_TLS_PASSWORD = Read-Host 'Senha do certificado TLS' -MaskInput
+```
+
+O Desktop utiliza o truststore padrão do Java ou o truststore indicado na JVM.
+O GlassFish também precisa confiar no certificado do Middleware: importe
+`middleware.cer` no truststore do domínio (normalmente `config/cacerts.p12`
+ou `config/cacerts.jks`, conforme a versão) com `keytool -importcert`,
+usando alias próprio e a senha do domínio. Reinicie o domínio após a configuração.
+Não substitua o truststore inteiro do GlassFish.
+
+Use o listener HTTPS do GlassFish (normalmente 8181), com certificado válido
+para o nome/IP de acesso. Configure a confiança nesse certificado no navegador
+e no truststore do Desktop se for usado um certificado autoassinado. Importe
+também o certificado público do GlassFish no truststore do Desktop quando
+necessário para acessar as figurinhas por HTTPS. O WAR exige HTTPS.
+
 Execute em terminais separados:
 
 ```powershell
 java -jar Chat_Middleware_Service/target/Chat_Middleware_Service-1.0-SNAPSHOT.jar
-java -jar Chat_Cliente_Desktop/target/Chat_Cliente_Desktop-1.0-SNAPSHOT.jar
+$trust = (Resolve-Path 'chat-trust.p12').Path
+$senhaTrust = Read-Host 'Senha do truststore público' -MaskInput
+java "-Djavax.net.ssl.trustStore=$trust" "-Djavax.net.ssl.trustStorePassword=$senhaTrust" -Dchat.middleware.host=localhost -jar Chat_Cliente_Desktop/target/Chat_Cliente_Desktop-1.0-SNAPSHOT.jar
 ```
 
 Ative Desktop, Web e coletor no painel e abra o contexto do WAR no navegador.
-Os padrões usam GlassFish em `localhost:8080`; ajuste `urlCatalogoBase` e
-`urlMiddleware` em `WEB-INF/web.xml` antes do build quando necessário. Configure
-`-Dchat.figurinhas.url` no Desktop para o mesmo servidor de imagens. O histórico
+Os padrões usam GlassFish em `https://localhost:8181`; ajuste `urlCatalogoBase`,
+`urlMiddleware` e `urlColetorErros` em `WEB-INF/web.xml` antes do build quando
+necessário. Configure `-Dchat.figurinhas.url=https://<host-glassfish>:8181/figurinhas`
+no Desktop para o mesmo servidor de imagens. O histórico
 fica no banco MySQL configurado, sem fallback para o TXT. Arquivos antigos de
 histórico não são modificados nem importados automaticamente.
 Os logs podem ser isolados com `-Dchat.logs.dir=<pasta-temporaria>`.
@@ -63,25 +104,31 @@ Os logs podem ser isolados com `-Dchat.logs.dir=<pasta-temporaria>`.
 
 Um único processo Middleware hospeda três serviços independentes:
 
-- Desktop: TCP 6662 recebe uma mensagem JSON por conexão; TCP 6661 transmite
-  o histórico e as novidades, também em JSON.
-- Web: HTTP 8081, com GET e POST em `/mensagens`. Os JSPs fazem essas chamadas
-  no servidor GlassFish; o navegador continua acessando o GlassFish em 8080.
-- Coletor de erros: HTTP 8082 com controle próprio, separado dos logs internos.
+- Desktop: TCP com TLS, porta 6662 recebe uma mensagem JSON por conexão;
+  porta 6661 transmite o histórico e as novidades, também em JSON.
+- Web: HTTPS 8081, com GET e POST em `/mensagens`. Os JSPs fazem essas chamadas
+  no servidor GlassFish; o navegador acessa o GlassFish por HTTPS em 8181.
+- Coletor de erros: HTTPS 8082 com controle próprio, separado dos logs internos.
 - GlassFish continua hospedando JSPs e `/figurinhas`, inclusive quando o serviço
   Web do Middleware está desligado. Encerrar o GlassFish impede novos acessos às
   imagens também no Desktop, mas não encerra os sockets TCP do Middleware.
 
-O bind HTTP padrão é `127.0.0.1`, adequado quando GlassFish e Middleware estão
+Os serviços do Middleware usam TLS 1.2/1.3 com a identidade verificada pelo
+cliente; não há fallback para conexão sem criptografia. TLS não autentica o
+nickname do chat.
+O bind HTTPS padrão é `127.0.0.1`, adequado quando GlassFish e Middleware estão
 na mesma máquina. São configuráveis pelas opções de VM do Middleware:
 
 ```text
 -Dchat.web.bind=127.0.0.1 -Dchat.web.port=8081
+-Dchat.logs.bind=127.0.0.1 -Dchat.logs.port=8082
 ```
 
 No `Chat_Cliente_Web/src/main/webapp/WEB-INF/web.xml`, `urlMiddleware` contém
-`http://127.0.0.1:8081/mensagens`. Se os processos estiverem em máquinas distintas,
+`https://localhost:8081/mensagens`. Se os processos estiverem em máquinas distintas,
 configure um endereço específico acessível ao GlassFish e atualize esse parâmetro.
+Para o coletor receber erros de Desktop remotos, ajuste também `chat.logs.bind`
+para o IP de rede do Middleware e libere a porta 8082 aos clientes da demonstração.
 A API não tem autenticação: não deve ser exposta à Internet. Não há CORS habilitado;
 requisições que trazem `Origin` são recusadas. Isso não substitui autenticação.
 
@@ -216,7 +263,7 @@ Não se introduziu deduplicação/garantia de exactly-once.
 Com JDK 21 no Windows, os scripts locais `Chat_Catalogo/tests/build-m6.ps1` e
 `Chat_Catalogo/tests/verificar-m6.ps1` constroem e testam em pastas temporárias.
 Ajuste os caminhos do JDK e Maven indicados nos scripts para sua instalação. Os
-scripts e adaptações de teste para MySQL são mantidos localmente e não fazem
+scripts e adaptações de teste para MySQL, JSON e TLS são mantidos localmente e não fazem
 parte da entrega versionada. Os testes históricos em Git referem-se à versão com TXT.
 
 ## Regressão manual no Windows/GlassFish
@@ -241,8 +288,9 @@ parte da entrega versionada. Os testes históricos em Git referem-se à versão 
    e confira que o painel não indica ativo nem deixa a outra porta TCP aberta.
 8. Confira no banco remoto as mensagens confirmadas e reinicie o Middleware para
    comprovar a recarga do histórico. Não modifique os dados reais para simular falhas.
-9. Demonstre `GET http://127.0.0.1:8081/mensagens` separadamente. No navegador,
-   as requisições continuam indo aos JSPs em 8080: o trecho 8081 é entre servidores.
+9. Demonstre `GET https://localhost:8081/mensagens` separadamente, com o certificado
+   confiável. No navegador, as requisições continuam indo aos JSPs em 8181:
+   o trecho 8081 é entre servidores. Uma conexão sem TLS deve falhar.
 
 Não foram iniciados GlassFish nem interfaces gráficas durante a validação automatizada.
 

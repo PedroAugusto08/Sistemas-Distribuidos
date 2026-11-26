@@ -25,7 +25,7 @@ public class DesktopRecepcaoThread implements Runnable {
             Consumer<Exception> aoFalhar) throws IOException {
         this.repositorio = repositorio;
         this.aoFalhar = aoFalhar;
-        receptor = new ServerSocket(porta);
+        receptor = TlsServidor.abrirSocket(porta);
     }
 
     public int portaLocal() { return receptor.getLocalPort(); }
@@ -54,7 +54,7 @@ public class DesktopRecepcaoThread implements Runnable {
     private void atenderCliente(Socket cliente) {
         Future<?> prazo = null;
         try {
-            // Inclui prefixo de tamanho e envio a conta-gotas.
+            // Inclui negociação TLS, prefixo de tamanho e envio a conta-gotas.
             prazo = tarefas.submit(() -> {
                 try {
                     Thread.sleep(5000);
@@ -63,6 +63,7 @@ public class DesktopRecepcaoThread implements Runnable {
             });
             cliente.setSoTimeout(3000);
             try (cliente; DataInputStream input = new DataInputStream(cliente.getInputStream())) {
+                ((javax.net.ssl.SSLSocket) cliente).startHandshake();
                 var mensagem = MensagemJson.ler(MensagemJson.lerQuadro(input));
                 prazo.cancel(true);
                 if (!mensagem.tipo().equals("mensagem")) return;

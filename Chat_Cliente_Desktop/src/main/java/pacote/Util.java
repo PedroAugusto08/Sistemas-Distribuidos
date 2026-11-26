@@ -1,8 +1,8 @@
 package pacote;
 
 public class Util {
-    public static String ipServidor = "localhost";
-    public static String urlColetorErros = System.getProperty("chat.logs.url", "http://localhost:8082/erros/clientes");
+    public static String ipServidor = System.getProperty("chat.middleware.host", "localhost");
+    public static String urlColetorErros = System.getProperty("chat.logs.url", "https://" + ipServidor + ":8082/erros/clientes");
 
     public static void registrarErro(String classe, String metodo, String contexto, Exception erro) {
         RelatorErrosDesktop.padrao().registrar(urlColetorErros, classe, metodo, contexto, erro);
@@ -16,7 +16,7 @@ public class Util {
     // Configurável na inicialização. O padrão atende ao servidor local.
     public static String urlFigurinhas = System.getProperty(
         "chat.figurinhas.url",
-        "http://localhost:8080/figurinhas"
+        "https://localhost:8181/figurinhas"
     );
     public static String escaparHtml(String texto) {
         return texto.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

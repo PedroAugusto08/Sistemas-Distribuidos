@@ -32,7 +32,7 @@ public final class RelatorErrosWeb {
         try {
             String chave = chave(classe, metodo, contexto);
             URI uri = URI.create(endereco);
-            if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || uri.getHost() == null
+            if (!"https".equals(uri.getScheme()) || uri.getHost() == null
                     || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null
                     || !"/erros/clientes".equals(uri.getPath())) throw new IllegalArgumentException();
             String corpo = "versao=1&tipo=web&computador=" + codificar(computador, 128)

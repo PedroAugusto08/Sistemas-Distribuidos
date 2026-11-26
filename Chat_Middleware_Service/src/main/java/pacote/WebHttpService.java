@@ -1,7 +1,7 @@
 package pacote;
 
 import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
+import com.sun.net.httpserver.HttpsServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit;
 
 public class WebHttpService {
     private static final int LIMITE_CORPO = MensagemJson.LIMITE;
-    private HttpServer servidor;
+    private HttpsServer servidor;
     private ExecutorService tarefas;
     private volatile boolean ativo;
     private volatile int portaEfetiva;
@@ -28,7 +28,7 @@ public class WebHttpService {
         Util.configurarHttp();
         try {
             // Guarda a referência antes do bind para poder liberar inclusive falhas de porta.
-            servidor = HttpServer.create();
+            servidor = TlsServidor.abrirHttps();
             servidor.bind(new InetSocketAddress(Util.EnderecoWeb, Util.PortaWeb), 32);
             // Cada requisição pode aguardar rede ou disco sem ocupar uma thread dedicada por conexão.
             tarefas = Executors.newVirtualThreadPerTaskExecutor();

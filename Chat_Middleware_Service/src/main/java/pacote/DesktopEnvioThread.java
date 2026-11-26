@@ -54,7 +54,7 @@ public class DesktopEnvioThread implements Runnable {
             Consumer<Exception> aoFalhar) throws IOException {
         this.repositorio = repositorio;
         this.aoFalhar = aoFalhar;
-        emissor = new ServerSocket(porta);
+        emissor = TlsServidor.abrirSocket(porta);
     }
 
     public int portaLocal() { return emissor.getLocalPort(); }
@@ -84,6 +84,9 @@ public class DesktopEnvioThread implements Runnable {
     private void atenderCliente(Cliente cliente) {
         Socket socket = cliente.socket;
         try {
+            socket.setSoTimeout(3000);
+            ((javax.net.ssl.SSLSocket) socket).startHandshake();
+            socket.setSoTimeout(0);
             cliente.output = new DataOutputStream(socket.getOutputStream());
             cliente.output.flush();
             cliente.inicioEscrita = 0;

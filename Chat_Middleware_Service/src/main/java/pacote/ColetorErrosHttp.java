@@ -16,7 +16,7 @@ public final class ColetorErrosHttp {
     private final int porta;
     private final String tokenWeb;
     private final Set<String> paresWeb;
-    private HttpServer servidor;
+    private HttpsServer servidor;
     private ExecutorService tarefas;
     private volatile boolean ativo;
 
@@ -42,7 +42,7 @@ public final class ColetorErrosHttp {
             arquivos.verificarCliente("desktop").get(2, TimeUnit.SECONDS);
             arquivos.verificarCliente("web").get(2, TimeUnit.SECONDS);
             Util.configurarHttp();
-            servidor = HttpServer.create();
+            servidor = TlsServidor.abrirHttps();
             servidor.bind(new InetSocketAddress(bind, porta), 32);
             // Atendimentos aguardam rede e confirmação do escritor; o limite de admissões permanece separado.
             tarefas = Executors.newVirtualThreadPerTaskExecutor();

@@ -58,7 +58,7 @@ public final class ChatWeb {
 
     private static HttpRequest.Builder requisicao(String endereco) {
         URI uri = URI.create(endereco);
-        if (!"http".equals(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null
+        if (!"https".equals(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null
                 || uri.getQuery() != null || uri.getFragment() != null) {
             throw new IllegalArgumentException("Endereço do Middleware inválido.");
         }
