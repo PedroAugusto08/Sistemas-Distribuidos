@@ -97,6 +97,7 @@ public class DesktopEnvioThread implements Runnable {
                 finally { cliente.fechar(); }
             });
             int indice = 0;
+            long ultimoEnvio = System.nanoTime();
             while (!paradaManual && !socket.isClosed()) {
                 for (String mensagem : repositorio.consultarMensagens(indice)) {
                     if (paradaManual || socket.isClosed()) break;
@@ -107,7 +108,13 @@ public class DesktopEnvioThread implements Runnable {
                                 original.id(), original.timestamp()).json();
                     }
                     cliente.enviar(mensagem);
+                    ultimoEnvio = System.nanoTime();
                     indice++;
+                }
+                if (!paradaManual && !socket.isClosed()
+                        && System.nanoTime() - ultimoEnvio >= TimeUnit.SECONDS.toNanos(3)) {
+                    cliente.enviar(MensagemJson.nova("heartbeat", "servidor", "ativo").json());
+                    ultimoEnvio = System.nanoTime();
                 }
                 Thread.sleep(200);
             }

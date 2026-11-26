@@ -2,10 +2,10 @@
 let anterior = '', primeira = true;
 let apelidoAtual = null;
 let conexaoWeb = 'conectando', versaoConexao = 0;
-function definirConexaoWeb(estado) {
+function definirConexaoWeb(estado, reserva = false) {
     conexaoWeb = estado;
     versaoConexao++;
-    document.getElementById('estado').textContent = estado === 'disponivel' ? 'Histórico atualizado'
+    document.getElementById('estado').textContent = estado === 'disponivel' ? 'Histórico atualizado' + (reserva ? ' • reserva B' : '')
         : estado === 'sessao' ? 'Sessão expirada. Entre novamente.' : 'Web desconectado • reconectando...';
     if (typeof atualizarControlesConexao === 'function') atualizarControlesConexao();
 }
@@ -94,7 +94,7 @@ async function atualizar() {
         if (html !== anterior || apelido !== apelidoAtual) classificarMensagens(apelido);
         apelidoAtual = apelido;
         anterior = html; primeira = false;
-        if (versao === versaoConexao) definirConexaoWeb('disponivel');
+        if (versao === versaoConexao) definirConexaoWeb('disponivel', resposta.headers.get('X-Chat-Middleware') === 'B');
     } catch (e) {
         if (versao === versaoConexao && conexaoWeb !== 'sessao') definirConexaoWeb('indisponivel');
     } finally { setTimeout(atualizar, 2000); }

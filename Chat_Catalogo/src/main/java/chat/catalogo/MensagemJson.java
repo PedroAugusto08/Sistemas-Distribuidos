@@ -35,7 +35,8 @@ public record MensagemJson(String tipo, String remetente, String destinatario,
                     throw new IllegalArgumentException("Campo inválido: " + campo);
             }
             var m = JSON.fromJson(objeto, MensagemJson.class);
-            if (!(m.tipo.equals("mensagem") || m.tipo.equals("manutencao"))
+            if (!(m.tipo.equals("mensagem") || m.tipo.equals("manutencao") || m.tipo.equals("heartbeat")
+                    || m.tipo.equals("confirmacao"))
                     || m.remetente.isBlank() || m.remetente.length() > 80
                     || !m.destinatario.equals("todos") || m.conteudo.isBlank()
                     || !UUID.fromString(m.id).toString().equals(m.id))
@@ -64,9 +65,19 @@ public record MensagemJson(String tipo, String remetente, String destinatario,
     }
 
     public static String[] historico(String json) {
+        return java.util.Arrays.stream(lerHistorico(json))
+                .map(MensagemJson::conteudo).toArray(String[]::new);
+    }
+
+    public static String[] historicoJson(String json) {
+        return java.util.Arrays.stream(lerHistorico(json))
+                .map(MensagemJson::json).toArray(String[]::new);
+    }
+
+    private static MensagemJson[] lerHistorico(String json) {
         var array = JSON.fromJson(json, JsonElement.class).getAsJsonArray();
-        String[] mensagens = new String[array.size()];
-        for (int i = 0; i < mensagens.length; i++) mensagens[i] = ler(array.get(i).toString()).conteudo();
+        MensagemJson[] mensagens = new MensagemJson[array.size()];
+        for (int i = 0; i < mensagens.length; i++) mensagens[i] = ler(array.get(i).toString());
         return mensagens;
     }
 }

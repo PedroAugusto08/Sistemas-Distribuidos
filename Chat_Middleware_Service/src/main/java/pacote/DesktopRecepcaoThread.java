@@ -68,7 +68,11 @@ public class DesktopRecepcaoThread implements Runnable {
                 prazo.cancel(true);
                 if (!mensagem.tipo().equals("mensagem")) return;
                 MensagemHtml.validar(mensagem.conteudo());
-                persistirMensagem(cliente, mensagem.json());
+                if (persistirMensagem(cliente, mensagem.json())) {
+                    var confirmacao = new MensagemJson("confirmacao", "servidor", "todos",
+                            "persistida", mensagem.id(), java.time.Instant.now().toString());
+                    MensagemJson.escreverQuadro(new java.io.DataOutputStream(cliente.getOutputStream()), confirmacao.json());
+                }
             }
         } catch (Exception e) {
             if (!paradaManual && !(e instanceof IOException) && !(e instanceof IllegalArgumentException)) {
@@ -82,12 +86,13 @@ public class DesktopRecepcaoThread implements Runnable {
         }
     }
 
-    private void persistirMensagem(Socket cliente, String mensagem) {
-        try { repositorio.adicionarMensagem(mensagem); }
+    private boolean persistirMensagem(Socket cliente, String mensagem) {
+        try { repositorio.adicionarMensagem(mensagem); return true; }
         catch (IOException | RuntimeException e) {
             // Persistência é falha real mesmo se a parada foi solicitada durante a escrita.
             Util.registrarErro("desktop", "conexao-tcp", cliente.getInetAddress().getHostAddress(),
                     getClass().getName(), "persistirMensagem", e);
+            return false;
         }
     }
 

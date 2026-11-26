@@ -106,6 +106,63 @@ sem IDE e configurar o certificado público.
 
 ## Arquitetura e configuração
 
+### Dois middlewares (replicação e failover)
+
+Prepare dois bancos independentes com `banco.sql`, cada um acessível ao
+Middleware correspondente. Use credenciais e certificados próprios; o
+truststore dos clientes deve confiar nos certificados de A e B, e o de A deve
+confiar no certificado de B. Os nomes/IPs devem constar nos SANs.
+Se um banco já existir com o esquema anterior, execute uma vez
+`migrar-uuid.sql` nele, selecionando antes o banco do chat. O índice exclusivo
+é calculado a partir do UUID do JSON e preserva o conteúdo histórico, inclusive
+as mensagens legadas sem UUID.
+
+1. Inicie B sem `chat.replica.url`, com a URL JDBC do Banco B. Ative Desktop,
+   Web e Publicidade no painel.
+2. Inicie A com a URL JDBC do Banco A e
+   `-Dchat.replica.url=https://<host-B>:8081/mensagens`. Ative os mesmos serviços.
+   A verifica o histórico de B e envia mensagens anteriores ausentes (B deve
+   estar vazio ou conter um prefixo idêntico). Cada nova confirmação exige
+   persistência em B e A. O UUID do JSON impede regravações no mesmo banco,
+   inclusive após reiniciar o Middleware.
+3. No Desktop configure `-Dchat.middleware.host=<host-A>` e
+   `-Dchat.middleware.reserva.host=<host-B>`. No Python use
+   `--host <host-A> --host-reserva <host-B>`. No Web, configure
+   `urlMiddleware` e `urlMiddlewareReserva` em `WEB-INF/web.xml`.
+   Para teste em um único computador, use portas distintas nos dois processos
+   e nos clientes (`chat.desktop.reserva.envio.port`,
+   `chat.desktop.reserva.recepcao.port`, ou os argumentos Python
+   `--porta-envio-reserva` e `--porta-recepcao-reserva`).
+   Em hosts distintos, configure `-Dchat.web.bind=0.0.0.0` nos middlewares
+   e libere as portas apenas para a rede da demonstração.
+4. Configure o mesmo intervalo de publicidade nos dois e mantenha seus relógios
+   sincronizados. Ambos enviam o identificador calculado pelo mesmo intervalo
+   de tempo, de modo que B continua transmitindo após a parada de A.
+
+Para manter a coleta de erros disponível durante a demonstração, ative
+o coletor em B e configure seu endereço em `chat.logs.url` no Desktop
+e `urlColetorErros` no Web. Cada Middleware mantém seus próprios arquivos
+de erros internos.
+
+Os clientes preferem A inicialmente e passam a B quando A fica indisponível.
+O TCP confirma o UUID por um quadro JSON após a gravação; o HTTPS retorna
+204. Avisos JSON de heartbeat a cada três segundos de inatividade permitem
+detectar uma conexão TCP interrompida em até 20 segundos.
+Os clientes não reenviam automaticamente mensagens cujo resultado foi incerto.
+O cenário previsto é a interrupção de A (falha por parada); não há eleição
+de líder ou failback automático. Depois que B assumir, mantenha A desligado
+durante toda a contingência, mesmo que B ainda não tenha recebido mensagens
+novas. A recusa iniciar quando detecta um histórico de B mais recente ou
+divergente, mas históricos iguais não identificam qual servidor está sendo
+usado pelos clientes.
+
+Para retomar A em outro momento, interrompa primeiro os envios dos clientes,
+preserve os bancos e sincronize o Banco A com o histórico de B. Mantenha B
+acessível para a verificação inicial de A; só então inicie A e reinicie os
+clientes para que todos prefiram novamente o principal.
+Se uma replicação falhar, A interrompe seu atendimento para evitar confirmar
+mensagens sem cópia; B continua operando se estiver acessível.
+
 Um único processo Middleware hospeda três serviços independentes:
 
 - Desktop: TCP com TLS, porta 6662 recebe uma mensagem JSON por conexão;

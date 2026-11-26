@@ -12,8 +12,10 @@ public class Util {
     public static synchronized void inicializarRepositorio() throws IOException {
         if (repositorioMensagens == null) {
             try {
-                repositorioMensagens = new RepositorioMensagensMySQL(
+                RepositorioMensagens local = new RepositorioMensagensMySQL(
                         System.getenv("CHAT_DB_URL"), System.getenv("CHAT_DB_USER"), System.getenv("CHAT_DB_PASSWORD"));
+                String reserva = System.getProperty("chat.replica.url", "");
+                repositorioMensagens = reserva.isBlank() ? local : new RepositorioReplicado(local, reserva);
             }
             catch (IOException | RuntimeException e) {
                 registrarErro("internal", "inicializacao", "-", Util.class.getName(), "inicializarRepositorio", e);

@@ -18,6 +18,7 @@ public final class ChatWeb {
             .followRedirects(HttpClient.Redirect.NEVER).build();
     private static final Set<String> CORES = Set.of("navy", "tomato", "black");
     private static final Set<String> AVATARES = Set.of("menino.png", "menina.png", "avatar.png");
+    private static volatile boolean usandoReserva;
 
 
     private ChatWeb() { }
@@ -62,7 +63,7 @@ public final class ChatWeb {
                 || uri.getQuery() != null || uri.getFragment() != null) {
             throw new IllegalArgumentException("Endereço do Middleware inválido.");
         }
-        return HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5));
+        return HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(15));
     }
 
     public static String consultar(String endereco) throws IOException, InterruptedException {
@@ -71,6 +72,23 @@ public final class ChatWeb {
         if (resposta.statusCode() != 200) throw new IOException("Serviço Web indisponível.");
         return String.join("\n", MensagemJson.historico(resposta.body()));
     }
+
+    public static synchronized String consultar(String principal, String reserva) throws IOException, InterruptedException {
+        if (reserva == null || reserva.isBlank()) return consultar(principal);
+        if (usandoReserva) return consultar(reserva);
+        try { return consultar(principal); }
+        catch (IOException e) {
+            String historico = consultar(reserva);
+            usandoReserva = true;
+            return historico;
+        }
+    }
+
+    public static void enviar(String principal, String reserva, String mensagem) throws IOException, InterruptedException {
+        enviar(usandoReserva && reserva != null && !reserva.isBlank() ? reserva : principal, mensagem);
+    }
+
+    public static boolean usandoReserva() { return usandoReserva; }
 
     public static void enviar(String endereco, String mensagem) throws IOException, InterruptedException {
         HttpResponse<Void> resposta = CLIENTE.send(requisicao(endereco)

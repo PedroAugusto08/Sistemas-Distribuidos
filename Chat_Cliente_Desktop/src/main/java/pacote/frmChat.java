@@ -30,6 +30,13 @@ public class frmChat extends javax.swing.JFrame {
     private volatile boolean conectado;
     private boolean envioEmAndamento;
     private volatile Socket conexaoRecepcao;
+    private volatile boolean usandoReserva;
+    private final String hostReserva = System.getProperty("chat.middleware.reserva.host", "");
+
+    private String hostAtual(boolean reserva) { return reserva ? hostReserva : Util.ipServidor; }
+    private int portaAtual(boolean reserva, String tipo, int padrao) {
+        return Integer.getInteger("chat.desktop." + (reserva ? "reserva." : "") + tipo + ".port", padrao);
+    }
     private final javax.swing.JPopupMenu popupEmoji = new javax.swing.JPopupMenu();
     
     public void gerarEnviarMensagem(){
@@ -93,9 +100,10 @@ public class frmChat extends javax.swing.JFrame {
         mostrarFeedback("");
         habilitarEnvio(conectado);
         Thread.ofVirtual().start(() -> {
+            boolean reserva = usandoReserva;
             Socket cliente = new Socket();
             Thread prazo = Thread.ofVirtual().start(() -> {
-                try { Thread.sleep(5000); cliente.close(); }
+                try { Thread.sleep(15000); cliente.close(); }
                 catch (InterruptedException e) { Thread.currentThread().interrupt(); }
                 catch (java.io.IOException e) { /* Já encerrado. */ }
             });
@@ -106,11 +114,16 @@ public class frmChat extends javax.swing.JFrame {
                     verificacaoCatalogo.conferir();
                 }
                 // A partir da conexão, qualquer falha pode deixar o resultado incerto.
-                try (SSLSocket tls = conectarTls(cliente, Util.ipServidor, Integer.getInteger("chat.desktop.envio.port", 6662));
+                try (SSLSocket tls = conectarTls(cliente, hostAtual(reserva), portaAtual(reserva, "envio", 6662));
                         DataOutputStream output = new DataOutputStream(tls.getOutputStream())) {
+                    tls.setSoTimeout(15000);
                     escritaIniciada = true;
-                    MensagemJson.escreverQuadro(output, MensagemJson.nova("mensagem", Util.nickname, mensagem).json());
+                    var dados = MensagemJson.nova("mensagem", Util.nickname, mensagem);
+                    MensagemJson.escreverQuadro(output, dados.json());
                     output.flush();
+                    var confirmacao = MensagemJson.ler(MensagemJson.lerQuadro(new DataInputStream(tls.getInputStream())));
+                    if (!confirmacao.tipo().equals("confirmacao") || !confirmacao.id().equals(dados.id()))
+                        throw new java.io.IOException("Envio não confirmado.");
                 }
                 javax.swing.SwingUtilities.invokeLater(() -> mostrarFeedback(feedbackEnvio(false, false)));
             } catch (Exception e) {
@@ -203,13 +216,16 @@ public class frmChat extends javax.swing.JFrame {
     private void receberMensagens() {
         boolean avisoIndisponivel = false;
         boolean manutencao = false;
+        boolean reservaConfirmada = false;
         java.util.List<String> historico = new java.util.ArrayList<>();
         while (!encerrado) {
             try (Socket cliente = new Socket()) {
+                boolean reserva = usandoReserva;
                 conexaoRecepcao = cliente;
-                try (SSLSocket tls = conectarTls(cliente, Util.ipServidor, Integer.getInteger("chat.desktop.recepcao.port", 6661));
+                try (SSLSocket tls = conectarTls(cliente, hostAtual(reserva), portaAtual(reserva, "recepcao", 6661));
                         DataInputStream input = new DataInputStream(tls.getInputStream())) {
-                    tls.setSoTimeout(0);
+                    tls.setSoTimeout(20000);
+                    if (usandoReserva) reservaConfirmada = true;
                     conectado = true;
                     manutencao = false;
                     RelatorErrosDesktop.padrao().recuperar(getClass().getName(), "receberMensagens", "recepcao");
@@ -219,6 +235,7 @@ public class frmChat extends javax.swing.JFrame {
                     java.util.List<String> prefixo = new java.util.ArrayList<>();
                     while (!encerrado) {
                         var dados = MensagemJson.ler(MensagemJson.lerQuadro(input));
+                        if (dados.tipo().equals("heartbeat")) continue;
                         String mensagem = dados.conteudo();
                         if (!dados.tipo().equals("manutencao")) {
                             prefixo.add(dados.json());
@@ -248,6 +265,7 @@ public class frmChat extends javax.swing.JFrame {
                 }
             } finally { conectado = false; conexaoRecepcao = null; }
             if (!encerrado) {
+                if (!hostReserva.isBlank() && !reservaConfirmada) usandoReserva = !usandoReserva;
                 javax.swing.SwingUtilities.invokeLater(() -> habilitarEnvio(false));
                 try { Thread.sleep(1000); }
                 catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
@@ -292,7 +310,8 @@ public class frmChat extends javax.swing.JFrame {
         btnEmoji.setEnabled(livre);
         cbModo.setEnabled(livre);
         for (var b : botoesImagem.values()) b.setEnabled(habilitado && livre && catalogoDisponivel && b.getIcon() != null);
-        estadoConexao.setText(habilitado ? "Desktop conectado • " + Util.nickname : "Desktop desconectado • reconectando…");
+        estadoConexao.setText(habilitado ? "Desktop conectado • " + (usandoReserva ? "reserva B • " : "")
+                + Util.nickname : "Desktop desconectado • reconectando…");
     }
 
     private void inserirMensagem(String mensagem) {

@@ -17,11 +17,12 @@ public final class ServicoPublicidade {
         socket = atual;
         Thread.ofVirtual().start(() -> {
             try (atual) {
-                int id = 1;
                 while (!atual.isClosed()) {
+                    long intervalo = segundos * 1000L;
+                    long agora = System.currentTimeMillis();
+                    int id = 1 + (int) ((agora / intervalo) % 2);
                     Publicidade.enviar(atual, Integer.toString(id));
-                    id = 3 - id;
-                    Thread.sleep(segundos * 1000L);
+                    Thread.sleep(intervalo - agora % intervalo);
                 }
             } catch (IOException | InterruptedException e) {
                 if (e instanceof InterruptedException) Thread.currentThread().interrupt();

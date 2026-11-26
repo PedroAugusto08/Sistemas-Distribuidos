@@ -14,6 +14,7 @@ public class RepositorioMensagensMySQL implements RepositorioMensagens {
     private final String url;
     private final Properties propriedades = new Properties();
     private final List<String> mensagens = new ArrayList<>();
+    private final java.util.Map<String, String> porId = new java.util.HashMap<>();
 
     public RepositorioMensagensMySQL(String url, String usuario, String senha) throws IOException {
         if (url == null || !url.startsWith("jdbc:mysql://") || usuario == null || usuario.isBlank() || senha == null) {
@@ -42,6 +43,8 @@ public class RepositorioMensagensMySQL implements RepositorioMensagens {
                     mensagens.add(new MensagemJson("mensagem", "legado", "todos",
                             MensagemHtml.paraExibicao(conteudo), id, java.time.Instant.EPOCH.toString()).json());
                 }
+                String mensagem = mensagens.getLast();
+                porId.put(MensagemJson.ler(mensagem).id(), mensagem);
             }
         } catch (SQLException e) {
             throw new IOException("Não foi possível carregar o histórico do MySQL.", e);
@@ -54,12 +57,19 @@ public class RepositorioMensagensMySQL implements RepositorioMensagens {
 
     @Override
     public synchronized void adicionarMensagem(String mensagem) throws IOException {
+        if (mensagem == null) throw new IOException("Mensagem ausente.");
+        String id = mensagem.startsWith("{") ? MensagemJson.ler(mensagem).id() : null;
+        if (id != null && porId.containsKey(id)) {
+            if (!porId.get(id).equals(mensagem)) throw new IOException("Identificador de mensagem conflitante.");
+            return;
+        }
         try (Connection conexao = conectar();
                 var comando = conexao.prepareStatement("INSERT INTO mensagens (conteudo) VALUES (?)")) {
             comando.setString(1, mensagem);
             comando.executeUpdate();
             // A conexão JDBC inicia em auto-commit; só divulgar após gravar.
             mensagens.add(mensagem);
+            if (id != null) porId.put(id, mensagem);
         } catch (SQLException e) {
             throw new IOException("Não foi possível gravar a mensagem no MySQL.", e);
         }

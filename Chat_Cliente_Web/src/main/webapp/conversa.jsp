@@ -20,7 +20,9 @@
         response.setHeader("X-Chat-Nickname", java.util.Base64.getEncoder().encodeToString(
                 ((String) session.getAttribute("nickname")).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         try {
-            out.print(ChatWeb.consultar(application.getInitParameter("urlMiddleware")));
+            String historico = ChatWeb.consultar(application.getInitParameter("urlMiddleware"), application.getInitParameter("urlMiddlewareReserva"));
+            response.setHeader("X-Chat-Middleware", ChatWeb.usandoReserva() ? "B" : "A");
+            out.print(historico);
             RelatorErrosWeb.padrao().recuperar("conversa.jsp", "consultarHistorico", request.getRemoteAddr());
         }
         catch (InterruptedException e) { Thread.currentThread().interrupt(); response.setStatus(503); }

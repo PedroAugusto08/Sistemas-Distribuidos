@@ -155,7 +155,7 @@ def receber_mensagem(conexao):
         not isinstance(mensagem.get(campo), str) for campo in campos
     ):
         raise ValueError("Mensagem inválida")
-    if mensagem["tipo"] not in ("mensagem", "manutencao"):
+    if mensagem["tipo"] not in ("mensagem", "manutencao", "heartbeat", "confirmacao"):
         raise ValueError("Tipo desconhecido")
     return mensagem
 
@@ -163,10 +163,13 @@ def receber_mensagem(conexao):
 class Cliente:
     def __init__(self, host, porta_envio, porta_recepcao, certificado,
                  url_figurinhas="https://localhost:8181/figurinhas",
-                 interface="0.0.0.0", certificado_imagens=None):
-        self.host = host
-        self.porta_envio = porta_envio
-        self.porta_recepcao = porta_recepcao
+                 interface="0.0.0.0", certificado_imagens=None,
+                 host_reserva=None, porta_envio_reserva=6662, porta_recepcao_reserva=6661):
+        self.host_reserva = host_reserva
+        self.porta_envio_reserva = porta_envio_reserva
+        self.porta_recepcao_reserva = porta_recepcao_reserva
+        self.principal = (host, porta_envio, porta_recepcao)
+        self.destino = self.principal
         self.tls = ssl.create_default_context(cafile=certificado)
         self.tls.minimum_version = ssl.TLSVersion.TLSv1_2
         self.url_figurinhas = url_figurinhas.rstrip("/")
@@ -219,10 +222,15 @@ class Cliente:
             LOG.warning("Multicast indisponível: %s", erro)
             eventos.put(("publicidade-indisponivel",))
 
-    def conectar(self, porta):
-        conexao = socket.create_connection((self.host, porta), timeout=5)
+    @property
+    def porta_envio(self):
+        return self.destino[1]
+
+    def conectar(self, porta, host=None):
+        host = host or self.destino[0]
+        conexao = socket.create_connection((host, porta), timeout=5)
         try:
-            return self.tls.wrap_socket(conexao, server_hostname=self.host)
+            return self.tls.wrap_socket(conexao, server_hostname=host)
         except Exception:
             conexao.close()
             raise
@@ -231,21 +239,30 @@ class Cliente:
         dados = json.dumps(mensagem, ensure_ascii=False).encode("utf-8")
         if not 0 < len(dados) <= LIMITE_QUADRO:
             raise ValueError("Mensagem muito grande")
-        with self.conectar(self.porta_envio) as conexao:
+        host, envio, _ = self.destino
+        with self.conectar(envio, host) as conexao:
+            conexao.settimeout(15)
             conexao.sendall(struct.pack("!I", len(dados)) + dados)
-            # O Middleware encerra este socket depois de processar o quadro.
-            # Aguardar EOF evita fechar TLS antes que o servidor conclua a leitura.
-            conexao.recv(1)
+            confirmacao = receber_mensagem(conexao)
+            if confirmacao["tipo"] != "confirmacao" or confirmacao["id"] != mensagem["id"]:
+                raise OSError("Envio não confirmado pelo Middleware")
 
     def receber(self, eventos, parar):
+        usando_reserva = False
+        reserva_confirmada = False
         while not parar.is_set():
             estado = "Desconectado · reconectando…"
             try:
-                with self.conectar(self.porta_recepcao) as conexao:
-                    conexao.settimeout(None)
-                    eventos.put(("estado", True, "Conectado · TLS"))
+                host, _, recepcao = self.destino
+                with self.conectar(recepcao, host) as conexao:
+                    conexao.settimeout(20)
+                    if usando_reserva:
+                        reserva_confirmada = True
+                    eventos.put(("estado", True, "Conectado · reserva B · TLS" if usando_reserva else "Conectado · TLS"))
                     while not parar.is_set():
                         mensagem = receber_mensagem(conexao)
+                        if mensagem["tipo"] == "heartbeat":
+                            continue
                         if mensagem["tipo"] == "manutencao":
                             estado = "Middleware em manutenção · reconectando…"
                             break
@@ -256,6 +273,12 @@ class Cliente:
             except (OSError, EOFError, ValueError) as erro:
                 LOG.debug("Recepção interrompida: %s", erro)
             eventos.put(("estado", False, estado))
+            if self.host_reserva and not reserva_confirmada:
+                usando_reserva = not usando_reserva
+                self.destino = (
+                    (self.host_reserva, self.porta_envio_reserva, self.porta_recepcao_reserva)
+                    if usando_reserva else self.principal
+                )
             parar.wait(1)
 
 
@@ -908,6 +931,9 @@ def main():
     parser.add_argument("--host", default="localhost")
     parser.add_argument("--porta-envio", type=int, default=6662)
     parser.add_argument("--porta-recepcao", type=int, default=6661)
+    parser.add_argument("--host-reserva")
+    parser.add_argument("--porta-envio-reserva", type=int, default=6662)
+    parser.add_argument("--porta-recepcao-reserva", type=int, default=6661)
     parser.add_argument("--certificado", help="Certificado público do Middleware em PEM")
     parser.add_argument("--url-figurinhas", default="https://localhost:8181/figurinhas")
     parser.add_argument("--interface-multicast", default="0.0.0.0")
@@ -915,7 +941,8 @@ def main():
     args = parser.parse_args()
     try:
         cliente = Cliente(args.host, args.porta_envio, args.porta_recepcao, args.certificado,
-                          args.url_figurinhas, args.interface_multicast, args.certificado_imagens)
+                          args.url_figurinhas, args.interface_multicast, args.certificado_imagens,
+                          args.host_reserva, args.porta_envio_reserva, args.porta_recepcao_reserva)
     except (OSError, ValueError) as erro:
         parser.error(f"Configuração inválida: {erro}")
     raiz = tk.Tk()

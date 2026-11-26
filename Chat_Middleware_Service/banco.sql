@@ -3,5 +3,9 @@ USE chat;
 
 CREATE TABLE IF NOT EXISTS mensagens (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    conteudo MEDIUMTEXT NOT NULL
+    conteudo MEDIUMTEXT NOT NULL,
+    mensagem_uuid CHAR(36) CHARACTER SET ascii COLLATE ascii_bin
+        GENERATED ALWAYS AS (CASE WHEN JSON_VALID(conteudo)
+            THEN JSON_UNQUOTE(JSON_EXTRACT(conteudo, '$.id')) ELSE NULL END) STORED,
+    UNIQUE KEY uq_mensagem_uuid (mensagem_uuid)
 ) ENGINE=InnoDB;

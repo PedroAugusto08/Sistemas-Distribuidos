@@ -36,6 +36,13 @@ O envio é confirmado quando o próprio UUID retorna pelo histórico.
 Em caso de desconexão o cliente volta a consultar o histórico automaticamente,
 sem reenviar mensagens nem duplicar entradas já exibidas.
 
+Para failover, acrescente `--host-reserva <host-B>` e use um arquivo PEM
+contendo os certificados públicos confiáveis dos dois middlewares em
+`--certificado`. Se B utilizar portas diferentes, configure também
+`--porta-envio-reserva` e `--porta-recepcao-reserva`. Após conectar a B,
+o cliente permanece nele até ser reiniciado. Os avisos periódicos do servidor
+permitem detectar até uma conexão TCP que ficou silenciosa.
+
 Para a demonstração, execute o comando em dois terminais e use apelidos distintos.
 É necessário que as portas do Middleware estejam acessíveis na rede.
 
