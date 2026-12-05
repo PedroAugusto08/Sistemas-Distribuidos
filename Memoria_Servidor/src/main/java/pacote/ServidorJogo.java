@@ -12,6 +12,7 @@ import memoria.comum.EstadoJogo;
 import memoria.comum.JogoRemoto;
 import memoria.comum.ObservadorJogo;
 
+// O servidor mantém a única autoridade sobre o tabuleiro, jogadores e turnos.
 public class ServidorJogo extends UnicastRemoteObject implements JogoRemoto {
     private static final int TOTAL = LINHAS * COLUNAS;
     private static Registry registro; // referência mantida: sem ela o registro pode ser coletado e o processo encerra
@@ -32,6 +33,7 @@ public class ServidorJogo extends UnicastRemoteObject implements JogoRemoto {
         this.esperaErro = esperaErro;
         List<Integer> sorteio = new ArrayList<>();
         for (int par = 0; par < TOTAL / 2; par++) { sorteio.add(par); sorteio.add(par); }
+        // Cada valor aparece duas vezes; embaralhar distribui os pares no tabuleiro.
         Collections.shuffle(sorteio, new SecureRandom());
         for (int i = 0; i < TOTAL; i++) cartas[i] = sorteio.get(i);
     }
@@ -49,6 +51,7 @@ public class ServidorJogo extends UnicastRemoteObject implements JogoRemoto {
         return jogador;
     }
 
+    // O monitor protege a validação e a alteração do estado contra chamadas simultâneas.
     @Override public synchronized void selecionarCarta(int jogador, int posicao) throws RemoteException {
         if (jogador != 0 && jogador != 1) throw new RemoteException("Jogador inválido.");
         if (terminou) throw new RemoteException("A partida já terminou.");
@@ -85,6 +88,7 @@ public class ServidorJogo extends UnicastRemoteObject implements JogoRemoto {
         avisar();
     }
 
+    // Depois do tempo de visualização, esconde o erro e passa a vez.
     private void esconderErradas() {
         try { Thread.sleep(esperaErro); }
         catch (InterruptedException e) { Thread.currentThread().interrupt(); }
@@ -125,6 +129,7 @@ public class ServidorJogo extends UnicastRemoteObject implements JogoRemoto {
                 : "Vencedor: " + nomes[vencedor] + " (" + pontos[vencedor] + " x " + pontos[1 - vencedor] + ").";
     }
 
+    // Cada observador é um objeto remoto do cliente; a atualização é um callback RMI.
     private void avisar() {
         EstadoJogo estado = estado();
         boolean caiu = false;
@@ -140,6 +145,7 @@ public class ServidorJogo extends UnicastRemoteObject implements JogoRemoto {
         if (caiu) avisar(); // o adversário que ficou precisa saber que a partida acabou
     }
 
+    // Constrói uma cópia serializável, ocultando os valores ainda não revelados.
     private EstadoJogo estado() {
         int[] visiveis = new int[TOTAL];
         for (int i = 0; i < TOTAL; i++)
@@ -156,6 +162,7 @@ public class ServidorJogo extends UnicastRemoteObject implements JogoRemoto {
 
     public static void main(String[] args) throws Exception {
         int porta = args.length > 0 ? Integer.parseInt(args[0]) : Registry.REGISTRY_PORT;
+        // O registry publica o objeto pelo nome para o cliente descobrir seu stub.
         registro = LocateRegistry.createRegistry(porta);
         registro.rebind(NOME, new ServidorJogo(1500));
         System.out.println("Jogo da memória ativo na porta " + porta + ".");

@@ -44,6 +44,7 @@ public class WebHttpService {
         }
     }
 
+    // GET entrega o histórico e POST persiste uma mensagem no mesmo repositório usado pelo Desktop.
     private void atender(HttpExchange exchange, RepositorioMensagens repositorio) {
         try (exchange) {
             exchange.getResponseHeaders().set("Cache-Control", "no-store");

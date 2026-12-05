@@ -10,6 +10,7 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** Um proprietário por diretório/JVM. Filas em RAM; nenhuma E/S no chamador. */
+// Separa os destinos de registro e coordena as gravações dos erros recebidos.
 public class ArquivadorErros implements AutoCloseable {
     private final Path pasta;
     private final Map<String, Destino> destinos = new HashMap<>();

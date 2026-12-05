@@ -22,6 +22,7 @@ public class PublicidadeWeb implements ServletContextListener {
     private static volatile String ultimo;
     private MulticastSocket socket;
 
+    // A aplicação Web recebe multicast na rede e encaminha o ID aos navegadores por WebSocket.
     @Override public void contextInitialized(ServletContextEvent evento) {
         try {
             socket = Publicidade.receptor();

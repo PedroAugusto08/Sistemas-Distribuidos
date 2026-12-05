@@ -48,6 +48,7 @@ public record MensagemJson(String tipo, String remetente, String destinatario,
         }
     }
 
+    // TCP é um fluxo: o prefixo de quatro bytes informa quantos bytes UTF-8 pertencem ao JSON.
     public static String lerQuadro(DataInputStream entrada) throws IOException {
         int tamanho = entrada.readInt();
         if (tamanho <= 0 || tamanho > LIMITE) throw new IOException("Tamanho inválido.");

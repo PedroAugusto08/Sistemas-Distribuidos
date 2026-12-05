@@ -73,6 +73,7 @@ public final class ChatWeb {
         return String.join("\n", MensagemJson.historico(resposta.body()));
     }
 
+    // Após falha de leitura no principal, usa o histórico do reserva e fixa esse destino.
     public static synchronized String consultar(String principal, String reserva) throws IOException, InterruptedException {
         if (reserva == null || reserva.isBlank()) return consultar(principal);
         if (usandoReserva) return consultar(reserva);

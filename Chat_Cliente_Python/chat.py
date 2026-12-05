@@ -235,6 +235,7 @@ class Cliente:
             conexao.close()
             raise
 
+    # Mesmo enquadramento do Java: comprimento em ordem de rede seguido do JSON UTF-8.
     def enviar(self, mensagem):
         dados = json.dumps(mensagem, ensure_ascii=False).encode("utf-8")
         if not 0 < len(dados) <= LIMITE_QUADRO:
@@ -247,6 +248,7 @@ class Cliente:
             if confirmacao["tipo"] != "confirmacao" or confirmacao["id"] != mensagem["id"]:
                 raise OSError("Envio não confirmado pelo Middleware")
 
+    # A leitura contínua alimenta a interface por eventos e tenta reconectar após falhas.
     def receber(self, eventos, parar):
         usando_reserva = False
         reserva_confirmada = False

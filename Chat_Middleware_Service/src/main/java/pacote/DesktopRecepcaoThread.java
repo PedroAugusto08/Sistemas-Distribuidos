@@ -13,6 +13,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
+/* Recebe mensagens dos clientes Desktop: cada conexão TLS é atendida em uma tarefa própria. */
 public class DesktopRecepcaoThread implements Runnable {
     private final ServerSocket receptor;
     private final RepositorioMensagens repositorio;
@@ -64,10 +65,12 @@ public class DesktopRecepcaoThread implements Runnable {
             cliente.setSoTimeout(3000);
             try (cliente; DataInputStream input = new DataInputStream(cliente.getInputStream())) {
                 ((javax.net.ssl.SSLSocket) cliente).startHandshake();
+                // O quadro delimita os bytes no fluxo TCP; depois o JSON é convertido em mensagem.
                 var mensagem = MensagemJson.ler(MensagemJson.lerQuadro(input));
                 prazo.cancel(true);
                 if (!mensagem.tipo().equals("mensagem")) return;
                 MensagemHtml.validar(mensagem.conteudo());
+                // Confirma ao cliente somente após a persistência informada pelo repositório.
                 if (persistirMensagem(cliente, mensagem.json())) {
                     var confirmacao = new MensagemJson("confirmacao", "servidor", "todos",
                             "persistida", mensagem.id(), java.time.Instant.now().toString());

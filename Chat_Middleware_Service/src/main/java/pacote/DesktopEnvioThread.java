@@ -96,6 +96,7 @@ public class DesktopEnvioThread implements Runnable {
                 } catch (IOException e) { /* Desconexão. */ }
                 finally { cliente.fechar(); }
             });
+            // Cada conexão percorre o histórico desde o início e acompanha as novas gravações.
             int indice = 0;
             long ultimoEnvio = System.nanoTime();
             while (!paradaManual && !socket.isClosed()) {

@@ -59,6 +59,7 @@ public class RepositorioMensagensMySQL implements RepositorioMensagens {
     public synchronized void adicionarMensagem(String mensagem) throws IOException {
         if (mensagem == null) throw new IOException("Mensagem ausente.");
         String id = mensagem.startsWith("{") ? MensagemJson.ler(mensagem).id() : null;
+        // Reenvios com o mesmo UUID e conteúdo são idempotentes; conteúdo diferente é conflito.
         if (id != null && porId.containsKey(id)) {
             if (!porId.get(id).equals(mensagem)) throw new IOException("Identificador de mensagem conflitante.");
             return;

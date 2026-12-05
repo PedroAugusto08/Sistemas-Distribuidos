@@ -4,6 +4,7 @@ import chat.catalogo.Publicidade;
 import java.io.IOException;
 import java.net.MulticastSocket;
 
+// Publica periodicamente a seleção de propaganda para os receptores multicast.
 public final class ServicoPublicidade {
     private volatile MulticastSocket socket;
 

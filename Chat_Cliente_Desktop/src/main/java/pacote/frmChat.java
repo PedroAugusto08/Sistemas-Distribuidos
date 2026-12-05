@@ -213,6 +213,7 @@ public class frmChat extends javax.swing.JFrame {
         }
     }
 
+    // A conexão de recepção acompanha o histórico e tenta outro middleware quando configurado.
     private void receberMensagens() {
         boolean avisoIndisponivel = false;
         boolean manutencao = false;

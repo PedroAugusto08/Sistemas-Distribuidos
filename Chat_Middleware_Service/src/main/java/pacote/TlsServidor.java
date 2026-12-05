@@ -15,6 +15,7 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
 
 /** O mesmo certificado identifica o Middleware nos três serviços. */
+// Centraliza o contexto TLS compartilhado pelos listeners TCP e HTTPS do middleware.
 final class TlsServidor {
     private static final String[] PROTOCOLOS = {"TLSv1.3", "TLSv1.2"};
     private static SSLContext contexto;

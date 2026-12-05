@@ -3,6 +3,7 @@ package pacote;
 import java.io.IOException;
 import java.util.function.Consumer;
 
+// Coordena os dois listeners: um recebe envios e o outro distribui o histórico aos clientes.
 public class ServicoDesktop {
     private DesktopRecepcaoThread recepcao;
     private DesktopEnvioThread envio;

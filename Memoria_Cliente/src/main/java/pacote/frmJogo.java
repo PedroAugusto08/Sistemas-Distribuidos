@@ -58,6 +58,7 @@ public class frmJogo extends JFrame {
         setContentPane(pagina);
     }
 
+    // O lookup devolve o stub; entrar registra também o objeto remoto de callback.
     void conectar(String host, int porta, String nome) throws Exception {
         jogo = (JogoRemoto) LocateRegistry.getRegistry(host, porta).lookup(JogoRemoto.NOME);
         observador = new Observador();
@@ -79,6 +80,7 @@ public class frmJogo extends JFrame {
         });
     }
 
+    // Reflete a cópia enviada pelo servidor no placar e nos botões do tabuleiro.
     private void mostrar(EstadoJogo e) {
         boolean minhaVez = e.vez() == eu && !e.pendente() && !e.terminou();
         for (int i = 0; i < botoes.length; i++) {
@@ -102,6 +104,7 @@ public class frmJogo extends JFrame {
         return causa.getMessage();
     }
 
+    // O callback chega por RMI; invokeLater transfere a atualização para a thread Swing.
     private class Observador extends UnicastRemoteObject implements ObservadorJogo {
         Observador() throws RemoteException { super(); }
         @Override public void atualizar(EstadoJogo estado) { SwingUtilities.invokeLater(() -> mostrar(estado)); }

@@ -10,6 +10,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 /** Serviço independente do histórico e dos dois serviços de mensagens. */
+// Recebe relatos dos clientes e os encaminha ao arquivador do middleware.
 public final class ColetorErrosHttp {
     private ArquivadorErros arquivos;
     private final String bind;

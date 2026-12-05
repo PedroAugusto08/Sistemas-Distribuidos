@@ -49,6 +49,7 @@ final class RepositorioReplicado implements RepositorioMensagens {
                 .POST(HttpRequest.BodyPublishers.ofString(mensagem)), 204);
     }
 
+    // Serializa as gravações para manter a mesma ordem no reserva e no repositório local.
     @Override public synchronized void adicionarMensagem(String mensagem) throws IOException {
         if (falhou) throw new IOException("Principal indisponível após falha de replicação.");
         try {

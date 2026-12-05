@@ -5,6 +5,7 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 
 /** Avisos UDP contêm somente o identificador de uma imagem pública. */
+// Contrato multicast compartilhado: um ID escolhe a mesma propaganda nos clientes.
 public final class Publicidade {
     public static final String GRUPO = "239.255.42.42";
     public static final int PORTA = 6789;
