@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Regressão de alinhamento Web</title>
+<link rel="stylesheet" href="../src/main/webapp/chat.css">
+<div id="estado"></div><div id="rolagem" class="conversa" style="height:400px;width:600px">
+    <div class="conversa-interior"><div id="historico"></div></div>
+</div>
+<button id="novas" hidden>Novas mensagens</button>
+<output id="resultado">PENDENTE</output>
+<script>
+const caso = {
+    propria: "<img src='/figurinhas/imagens/menino.png' width='30' height='30'><font size=\"+1\" color=\"black\"><b>Pedro</b></font>Diz: olá<img src='/figurinhas/emojis/risada.gif' width='30' height='30'><br>",
+    outra: "<img src='/figurinhas/imagens/avatar.png' width='20' height='20'><font color='#000000'> Outra</font>Diz: oi<br>"
+};
+caso.resposta = '';
+window.fetch = async () => ({ok:true, headers:new Headers({'X-Chat-Nickname':btoa('Pedro')}), text:async () => caso.resposta});
+const timerReal = window.setTimeout.bind(window);
+window.setTimeout = (fn, tempo) => fn.name === 'atualizar' ? (caso.poll = fn) : timerReal(fn, tempo);
+</script>
+<script src="../src/main/webapp/historico.js"></script>
+<script>
+(async () => {
+    const resultado = document.getElementById('resultado');
+    const check = (v, m) => { if (!v) throw new Error(m); };
+    const lado = (artigo, direita) => {
+        const box = artigo.getBoundingClientRect(), ref = historico.getBoundingClientRect();
+        return Math.abs(direita ? box.right - ref.right : box.left - ref.left) < 1;
+    };
+    try {
+        await new Promise(resolve => timerReal(resolve, 20));
+        caso.resposta = caso.propria;
+        await caso.poll(); // Primeira exibição logo após enviar, com a sala já aberta.
+        const primeira = historico.querySelector('.mensagem');
+        check(primeira && primeira.classList.contains('mensagem-propria') && lado(primeira, true), 'Primeira mensagem própria não está à direita');
+        const gif = primeira.querySelector('.mensagem-corpo img');
+        caso.resposta += '\n' + caso.outra;
+        await caso.poll();
+        const artigos = historico.querySelectorAll('.mensagem');
+        check(artigos.length === 2 && artigos[0] === primeira && gif.isConnected, 'Acréscimo reconstruiu mensagens ou GIFs');
+        check(lado(artigos[0], true) && lado(artigos[1], false), 'Mensagens próprias e recebidas desalinhadas');
+        caso.resposta += '\n' + caso.propria.replace('olá', 'mais uma');
+        await caso.poll();
+        const ultima = historico.lastElementChild;
+        check(ultima.classList.contains('mensagem-propria') && lado(ultima, true) && gif.isConnected,
+            'Nova mensagem própria após recebida não está à direita');
+        resultado.textContent = 'PASSOU: primeira exibição, alinhamento CSS real e preservação de nós.';
+    } catch (e) { resultado.textContent = 'FALHOU: ' + e.message; }
+})();
+</script>
+</html>

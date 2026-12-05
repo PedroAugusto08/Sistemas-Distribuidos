@@ -1,0 +1,40 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const {TextDecoder} = require('node:util');
+const handlers = new Map();
+function element(extra = {}) {
+    const e = {disabled: false, hidden: false, textContent: '', dataset: {}, addEventListener(type, fn) { handlers.set(this.id + ':' + type, fn); }, setAttribute() {}, focus() {}, ...extra};
+    return e;
+}
+const texto = element({id:'texto', value:'rascunho 😄', selectionStart:2, selectionEnd:5, selectionDirection:'forward', maxLength:150, setSelectionRange(a,b,d) { this.selectionStart=a; this.selectionEnd=b; this.selectionDirection=d; }, setRangeText() {}});
+const enviar = element({id:'enviar'}), gif = element({id:'gif',dataset:{categoria:'emoji-gif',id:'gif'}}), figurinha = element({id:'figurinha',dataset:{categoria:'figurinha-gif',id:'figurinha'}}), bloqueado = element({id:'sem-catalogo',disabled:true,dataset:{categoria:'emoji-gif',id:'x'}});
+const controls = [enviar,gif,figurinha,bloqueado];
+const form = element({id:'compositor',action:'mensagem.jsp', elements:{catalogo:{value:'hash'}}, querySelectorAll:() => controls});
+const ids = {texto, enviar, compositor:form, erro:element(), seletor:element({hidden:true}), 'abrir-seletor':element(), estado:element(), historico:element({insertAdjacentHTML(){}, querySelectorAll:()=>[]}), rolagem:element({scrollHeight:0,scrollTop:0,clientHeight:0}), novas:element()};
+let timer, poll, post, posts=0;
+const response = (status, body='') => ({status, ok:status===200, headers:{get:()=>null}, text:async()=>body});
+const ctx=vm.createContext({document:{getElementById:id=>ids[id],querySelectorAll:q=>q==='[role=tab]'?[]:[gif,figurinha,bloqueado],addEventListener(){}}, fetch:(url, options)=> options.method==='POST' ? (posts++, post()) : poll(), setTimeout:f=>{timer=f;}, TextDecoder, Uint8Array, URLSearchParams, atob:s=>Buffer.from(s,'base64').toString('binary'), TypeError});
+const dir=path.join(__dirname,'../src/main/webapp');
+poll=async()=>response(200,'histórico\n'); post=async()=>response(204);
+for(const f of ['historico.js','compositor.js']) vm.runInContext(fs.readFileSync(path.join(dir,f),'utf8'),ctx);
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const submit=()=>handlers.get('compositor:submit')({preventDefault(){}});
+(async()=>{
+ await tick(); assert.equal(enviar.disabled,false); assert.equal(bloqueado.disabled,true);
+ handlers.get('texto:select')();
+ poll=async()=>response(503); await timer(); assert.match(ids.estado.textContent,/Web desconectado/); assert.equal(enviar.disabled,true); assert.equal(gif.disabled,true); assert.equal(figurinha.disabled,true);
+ submit(); handlers.get('gif:click')(); handlers.get('figurinha:click')(); assert.equal(posts,0); assert.equal(texto.value,'rascunho 😄'); assert.equal(texto.selectionStart,2); assert.equal(texto.selectionEnd,5);
+ poll=async()=>response(200,'histórico\n'); await timer(); assert.equal(enviar.disabled,false); assert.equal(gif.disabled,false); assert.equal(bloqueado.disabled,true);
+ let rejectPost; post=()=>new Promise((_,reject)=>{rejectPost=reject;}); submit(); assert.equal(posts,1); assert.equal(enviar.disabled,true); rejectPost(new TypeError('rede')); await tick(); assert.match(ids.erro.textContent,/Envio não confirmado/); assert.equal(texto.value,'rascunho 😄'); assert.equal(enviar.disabled,true);
+ await timer(); assert.equal(enviar.disabled,false); assert.equal(posts,1);
+ let resolverPoll; poll=()=>new Promise(resolve=>{resolverPoll=resolve;}); const consultaAntiga=timer();
+ post=async()=>response(503,'Envio não confirmado. Confira o histórico antes de reenviar.'); submit(); await tick();
+ resolverPoll(response(200,'histórico antigo\n')); await consultaAntiga; assert.equal(enviar.disabled,true); assert.match(ids.estado.textContent,/desconectado/);
+ poll=async()=>response(200,'histórico\n'); await timer(); assert.equal(enviar.disabled,false); assert.equal(posts,2);
+ post=async()=>response(204); submit(); await tick(); assert.equal(posts,3); assert.equal(texto.value,'');
+ poll=async()=>response(401); await timer(); assert.match(ids.estado.textContent,/Sessão expirada/); assert.equal(enviar.disabled,true);
+ console.log('PASSOU: conexão, bloqueio, rascunho, catálogo, recuperação, envio incerto e sessão.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

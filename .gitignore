@@ -1,0 +1,34 @@
+# Builds, ambientes e caches locais
+target/
+*.class
+*.jar
+*.war
+*.pyz
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+nbproject/private/
+
+# Dados gerados e materiais da apresentação
+logs/
+*.log
+*.pid
+*.backup
+*.zip
+/Trabalhos_Finais_Sistemas_Distribuidos*.pdf
+/kit-*/
+/preparar-ips-temporario.py
+
+# Configuração privada e material criptográfico local
+.env
+.env.*
+*.env
+certs/
+*.p12
+*.pfx
+*.jks
+*.key
+*.pem
+*.cer
+*.crt
