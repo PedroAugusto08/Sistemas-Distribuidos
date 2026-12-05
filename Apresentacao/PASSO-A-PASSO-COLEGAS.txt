@@ -25,7 +25,8 @@ cd C:\SD
 Set-ExecutionPolicy -Scope Process Bypass
 
 Quem for o PC B (reserva):
-.\middleware.ps1 B
+.\iniciar-pc-b.ps1
+Na primeira vez ele instala o MySQL sozinho (pode demorar uns minutos).
 Na janela que abrir, clique em Ativar nos 4 serviços. Faça isso ANTES de eu ligar o A.
 
 Para abrir os clientes do chat:

@@ -8,8 +8,8 @@ Write-Host "Rede ZeroTier: $vpn"
 $programas = @{ "Chat SD - Java" = (Get-Java) }
 $py = Get-Command python -ErrorAction SilentlyContinue
 if ($py) { $programas["Chat SD - Python"] = $py.Source }
-$mysqld = "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqld.exe"
-if (Test-Path $mysqld) { $programas["Chat SD - MySQL"] = $mysqld }
+$mysqld = Get-ChildItem "C:\Program Files\MySQL\MySQL Server *\bin\mysqld.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($mysqld) { $programas["Chat SD - MySQL"] = $mysqld.FullName }
 
 foreach ($nome in $programas.Keys) {
     Get-NetFirewallRule -DisplayName $nome -ErrorAction SilentlyContinue | Remove-NetFirewallRule

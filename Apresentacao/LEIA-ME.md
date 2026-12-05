@@ -6,10 +6,14 @@ Na primeira vez que for rodar `.ps1`, libere os scripts nesta janela:
 
 ## Quem faz o quê
 
+Bancos cruzados: cada Middleware grava no MySQL do **outro** PC pela rede, com TLS (requisito de banco remoto).
+Para o failover, feche só o Middleware A: o PC A precisa continuar ligado, porque o banco do B está nele.
+
+
 | PC | Roda |
 |---|---|
-| **A** (Henrique) | MySQL, Middleware A, GlassFish/cliente web, servidor do jogo |
-| **B** (colega 1) | Middleware B (usa o banco `chat_b` do PC A pela rede) |
+| **A** (Henrique) | Middleware A, MySQL com o banco `chat_b` (do Middleware B), GlassFish/cliente web, servidor do jogo |
+| **B** (colega 1) | Middleware B, MySQL com o banco `chat` (do Middleware A) |
 | **todos** | clientes Desktop, Python, navegador e jogo |
 
 ## Uma vez, antes do dia
@@ -25,11 +29,12 @@ Na primeira vez que for rodar `.ps1`, libere os scripts nesta janela:
 
 ## No dia, nesta ordem
 
-1. PC A: `zerar-bancos.ps1` (começa com histórico limpo; guarda backup em `logs\`).
+1. PC A e PC B: `zerar-bancos.ps1` (começa com histórico limpo; guarda backup em `logs\`).
 2. PC A: `iniciar-pc-a.ps1` (MySQL, GlassFish e servidor do jogo).
-3. PC B: `middleware.ps1 B` → ativar Desktop, Web, Coletor e Publicidade.
+3. PC B: `iniciar-pc-b.ps1` (MySQL e Middleware B) → ativar Desktop, Web, Coletor e Publicidade.
+   Na primeira vez ele instala o MySQL sozinho (winget).
 4. PC A: `middleware.ps1 A` → ativar os quatro. Se o A acusar "Históricos divergentes",
-   feche os dois Middlewares, rode `zerar-bancos.ps1` e repita 3 e 4.
+   feche os dois Middlewares, rode `zerar-bancos.ps1` nos dois PCs e repita 3 e 4.
 5. Clientes em qualquer PC: `desktop.ps1`, `python.ps1`, navegador em
    `https://IP_A:8181/Chat_Cliente_Web-1.0-SNAPSHOT/` (aceitar o aviso do certificado).
 
@@ -38,7 +43,7 @@ Na primeira vez que for rodar `.ps1`, libere os scripts nesta janela:
 - Mensagens entre Desktop, Python e Web em PCs diferentes (JSON + TLS, novo cliente em outra linguagem).
 - Propaganda trocando no topo dos clientes a cada 10 s (multicast UDP).
 - Várias instâncias: abrir dois `desktop.ps1`.
-- Replicação: mostrar que `chat` e `chat_b` têm as mesmas mensagens.
+- Banco remoto e replicação: `chat` (no PC B) e `chat_b` (no PC A) com as mesmas mensagens.
 - Failover: fechar o Middleware A; Desktop e Python passam a "reserva B" e a conversa continua.
 
 ## Roteiro do Trabalho 2 (jogo da memória RMI)
