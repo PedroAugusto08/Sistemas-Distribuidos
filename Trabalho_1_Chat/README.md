@@ -29,7 +29,7 @@ Sala de bate-papo com três clientes interoperáveis: Java Swing, Web (JSP e Jav
 
 ## Preparação e compilação
 
-Instale JDK 21 completo (inclui `jdk.httpserver`), Maven, MySQL 8.4 ou superior, GlassFish 8 para Jakarta EE e Python 3.11+ com Tcl/Tk. Use PowerShell na pasta deste trabalho. Os POMs declaram Gson 2.15.0 e MySQL Connector/J 26.10.0. O Web declara a API Jakarta EE 11 como fornecida pelo servidor. O requisito Python fixa Pillow 13.0.0.
+Instale JDK 21 completo (inclui `jdk.httpserver`), Maven, MySQL 8.4 ou superior, GlassFish 8 para Jakarta EE e Python 3.11+ com Tcl/Tk. Use PowerShell 7.1 ou superior na pasta deste trabalho. Os comandos de senha utilizam a opção `Read-Host -MaskInput`, disponível a partir dessa versão. Os POMs declaram Gson 2.15.0 e MySQL Connector/J 26.10.0. O Web declara a API Jakarta EE 11 como fornecida pelo servidor. O requisito Python fixa Pillow 13.0.0.
 
 ```powershell
 mvn -f Chat_Middleware_Service/pom.xml package
@@ -57,7 +57,9 @@ Escolha nomes ou IPs alcançáveis na LAN/VPN para A, B, o GlassFish e os bancos
    GRANT SELECT, INSERT ON chat.mensagens TO 'chat_app'@'<IP-do-middleware>';
    ```
 
-   Use um banco independente por papel. Para o esquema antigo, selecione o banco existente e execute `Chat_Middleware_Service/migrar-uuid.sql` uma vez, após backup. Permita 3306 somente a partir do middleware correspondente.
+   Na topologia cruzada da apresentação, o **Middleware A** acessa o banco **`chat` no host de B**, usando `jdbc:mysql://<host-B>:3306/chat`. O **Middleware B** acessa o banco **`chat_b` no host de A**, usando `jdbc:mysql://<host-A>:3306/chat_b`. O script `banco.sql` cria e seleciona `chat`. Para preparar `chat_b`, faça uma cópia local do SQL, substitua `CREATE DATABASE IF NOT EXISTS chat` por `CREATE DATABASE IF NOT EXISTS chat_b` e `USE chat;` por `USE chat_b;`, e execute a cópia no host de A. Crie a conta e conceda `SELECT, INSERT` em `chat_b.mensagens` ao endereço do Middleware B. Para o banco `chat`, conceda essas permissões em `chat.mensagens` ao endereço do Middleware A. Ajuste a URL JDBC no comando de cada middleware. Essas são duas instâncias de MySQL com bancos independentes.
+
+   Para o esquema antigo, selecione o banco existente e execute `Chat_Middleware_Service/migrar-uuid.sql` uma vez, após backup. Permita 3306 somente a partir do middleware correspondente.
 
 2. **Certificados.** Fora do repositório, gere um PKCS12 por middleware e exporte o certificado público em PEM. Repita para B com outro arquivo e alias. Substitua os nomes e IPs de exemplo pelos que os clientes vão usar; inclua também `localhost` se fizer acesso local por esse nome.
 
@@ -91,7 +93,7 @@ Escolha nomes ou IPs alcançáveis na LAN/VPN para A, B, o GlassFish e os bancos
 4. **Middlewares.** Execute a configuração abaixo em cada host, em terminais separados, informando o banco, o certificado e o IP local correspondentes. Em A, o valor de `$reserva` é a URL HTTPS de B. Inicie B primeiro e habilite Desktop, Web e Publicidade no painel. Em seguida, inicie A da mesma forma.
 
    ```powershell
-   $env:CHAT_DB_URL = 'jdbc:mysql://<host-do-banco>:3306/chat'
+   $env:CHAT_DB_URL = 'jdbc:mysql://<host-do-banco>:3306/<nome-do-banco>' # chat em A; chat_b em B
    $env:CHAT_DB_USER = 'chat_app'
    $env:CHAT_DB_PASSWORD = Read-Host 'Senha do MySQL' -MaskInput
    $env:CHAT_TLS_KEYSTORE = 'C:/certificados/middleware-do-host.p12'
